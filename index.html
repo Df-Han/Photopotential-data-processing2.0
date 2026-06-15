@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="zh" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>光电化学开路电位分析系统</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jstat@1.9.6/dist/jstat.min.js"></script>
+<style>
+:root,[data-theme="dark"]{
+--bg-primary:#0d0d1a;--bg-secondary:#13132b;--bg-card:#1a1a35;--bg-hover:#22224a;
+--accent-primary:#7c3aed;--accent-secondary:#a78bfa;
+--accent-glow:rgba(124,58,237,0.35);--accent-flash:rgba(124,58,237,0.15);
+--text-primary:#f0f0ff;--text-secondary:#9090c0;--text-muted:#555580;
+--text-positive:#34d399;--text-negative:#f87171;
+--border-color:#2a2a55;--border-focus:#7c3aed;
+--chart-raw:#4a9eff;--chart-raw-bg:rgba(74,158,255,0.4);
+--chart-selected:#f59e0b;--chart-sel-bg:rgba(245,158,11,0.55);
+--chart-highlight:#f87171;--chart-hi-bg:rgba(248,113,113,0.3);
+--chart-grid:rgba(255,255,255,0.07);--chart-axis:#9090c0;--chart-bg:#13132b;
+--sidebar-toggle:#7c3aed;--scrollbar-thumb:#3a3a7a;--scrollbar-track:#13132b;
+--toast-bg:#22224a;--row-highlight-bg:rgba(124,58,237,0.18);
+--row-highlight-border:#7c3aed;
+}
+[data-theme="light"]{
+--bg-primary:#f8f7ff;--bg-secondary:#ede9fe;--bg-card:#ffffff;--bg-hover:#ddd6fe;
+--accent-primary:#6d28d9;--accent-secondary:#7c3aed;
+--accent-glow:rgba(109,40,217,0.20);--accent-flash:rgba(109,40,217,0.10);
+--text-primary:#1e1b4b;--text-secondary:#4c3d8f;--text-muted:#8b7ab8;
+--text-positive:#059669;--text-negative:#dc2626;
+--border-color:#c4b5fd;--border-focus:#6d28d9;
+--chart-raw:#2563eb;--chart-raw-bg:rgba(37,99,235,0.35);
+--chart-selected:#d97706;--chart-sel-bg:rgba(217,119,6,0.50);
+--chart-highlight:#dc2626;--chart-hi-bg:rgba(220,38,38,0.20);
+--chart-grid:rgba(0,0,0,0.06);--chart-axis:#4c3d8f;--chart-bg:#f0eeff;
+--sidebar-toggle:#6d28d9;--scrollbar-thumb:#a78bfa;--scrollbar-track:#ede9fe;
+--toast-bg:#ede9fe;--row-highlight-bg:rgba(109,40,217,0.12);
+--row-highlight-border:#6d28d9;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter','Segoe UI',system-ui,sans-serif;background:var(--bg-primary);color:var(--text-primary);overflow:hidden;height:100vh}
+.mono{font-family:'JetBrains Mono','Fira Code','Consolas',monospace}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--scrollbar-track)}
+::-webkit-scrollbar-thumb{background:var(--scrollbar-thumb);border-radius:3px}
+scrollbar-width:thin;scrollbar-color:var(--scrollbar-thumb) var(--scrollbar-track);
+#cdn-warning{display:none;position:fixed;top:0;left:0;right:0;background:#dc2626;color:#fff;padding:8px 16px;z-index:99999;font-size:13px;text-align:center}
+#topbar{position:fixed;top:0;left:0;right:0;height:48px;z-index:1000;background:var(--bg-secondary);border-bottom:1px solid var(--border-color);display:flex;align-items:center;padding:0 12px;gap:12px}
+.logo-area{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.logo-icon{font-size:20px}
+.logo-text{font-size:15px;font-weight:700;color:var(--accent-secondary);white-space:nowrap}
+.topbar-center{flex:1;display:flex;justify-content:center;align-items:center}
+#file-indicator{font-size:13px;color:var(--text-secondary);padding:4px 12px;background:var(--bg-card);border-radius:20px;border:1px solid var(--border-color);max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-shrink:0}
+#status-points{font-size:12px;color:var(--text-muted);white-space:nowrap}
+#lang-toggle,#theme-toggle{background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-color);border-radius:6px;padding:4px 10px;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.18s}
+#lang-toggle:hover,#theme-toggle:hover{background:var(--bg-hover);border-color:var(--accent-primary)}
+#main-layout{position:fixed;top:48px;bottom:0;left:0;right:0;display:flex;overflow:hidden}
+#left-panel-trigger{position:fixed;left:0;top:50%;transform:translateY(-50%);width:16px;height:64px;background:var(--sidebar-toggle);color:#fff;border-radius:0 8px 8px 0;cursor:pointer;z-index:8000;display:none;align-items:center;justify-content:center;writing-mode:vertical-lr;font-size:12px;transition:all 0.2s;user-select:none}
+#left-panel-trigger:hover{width:20px}
+#left-panel{width:280px;flex-shrink:0;overflow-y:auto;transition:width 0.25s ease,opacity 0.25s ease;background:var(--bg-secondary);border-right:1px solid var(--border-color);display:flex;flex-direction:column;gap:0}
+#left-panel.collapsed{width:0;opacity:0;overflow:hidden;pointer-events:none}
+.panel-header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--border-color);background:var(--bg-card);flex-shrink:0}
+.panel-header span{font-size:13px;font-weight:600;color:var(--text-primary)}
+#left-panel-inner{padding:8px;display:flex;flex-direction:column;gap:8px;flex:1}
+#left-resizer{width:4px;cursor:col-resize;background:var(--border-color);transition:background 0.2s;flex-shrink:0}
+#left-resizer:hover{background:var(--accent-primary)}
+#center-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+#toolbar{flex-shrink:0;padding:7px 10px;background:var(--bg-secondary);border-bottom:1px solid var(--border-color);display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.toolbar-sep{width:1px;height:20px;background:var(--border-color);margin:0 2px}
+#chart-wrapper{flex:1 1 0;min-height:200px;position:relative;padding:10px;background:var(--bg-card);margin:8px 8px 0;border-radius:12px;border:1px solid var(--border-color)}
+#mainChart{width:100%!important;height:100%!important}
+#chart-empty-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:15px;pointer-events:none}
+#zoom-controls{position:absolute;top:8px;right:8px;display:flex;gap:4px;background:var(--bg-card);border-radius:8px;border:1px solid var(--border-color);padding:4px;backdrop-filter:blur(4px)}
+#chart-table-resizer{height:4px;cursor:row-resize;flex-shrink:0;background:var(--border-color);transition:background 0.2s;margin:0 8px}
+#chart-table-resizer:hover{background:var(--accent-primary)}
+#selected-points-section{flex-shrink:0;height:220px;min-height:100px;max-height:50vh;display:flex;flex-direction:column;margin:0 8px 8px;background:var(--bg-card);border-radius:12px;border:1px solid var(--border-color)}
+.section-header{padding:6px 12px;border-bottom:1px solid var(--border-color);background:var(--bg-secondary);border-radius:12px 12px 0 0;flex-shrink:0}
+.section-header span{font-size:12px;font-weight:600;color:var(--text-secondary)}
+#selected-points-table-wrapper{flex:1;overflow:auto}
+#selected-points-table{width:100%;border-collapse:collapse;font-size:12px}
+#selected-points-table th{position:sticky;top:0;background:var(--bg-secondary);z-index:5;border-bottom:2px solid var(--accent-primary);padding:5px 8px;text-align:center;font-weight:600;font-size:11px;color:var(--text-secondary);white-space:nowrap;cursor:pointer;user-select:none}
+#selected-points-table th:hover{color:var(--accent-secondary)}
+#selected-points-table td{padding:4px 8px;border-bottom:1px solid var(--border-color);vertical-align:middle}
+.table-row-linked-highlight{background:var(--row-highlight-bg)!important;border-left:3px solid var(--row-highlight-border)!important;transition:background 0.15s}
+.table-row-linked-highlight td{font-weight:500}
+.btn-primary{background:var(--accent-primary);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.18s}
+.btn-primary:hover{filter:brightness(1.15);box-shadow:0 0 14px var(--accent-glow)}
+.btn-primary:active{transform:scale(0.95)}
+.btn-primary:disabled{opacity:0.45;cursor:not-allowed}
+.btn-secondary{background:transparent;color:var(--accent-secondary);border:1px solid var(--accent-secondary);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:500;cursor:pointer;transition:all 0.18s}
+.btn-secondary:hover{background:var(--bg-hover)}
+.btn-small{background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-color);border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;transition:all 0.15s}
+.btn-small:hover{background:var(--bg-hover);border-color:var(--accent-primary)}
+.btn-icon{background:transparent;border:none;color:var(--text-muted);font-size:16px;cursor:pointer;padding:0 4px;border-radius:4px;line-height:1}
+.btn-icon:hover{color:var(--text-negative);background:var(--bg-hover)}
+.full-width{width:100%}
+input,select,textarea{background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:6px;padding:5px 8px;font-size:13px;font-family:inherit}
+input:focus,select:focus,textarea:focus{border-color:var(--border-focus);box-shadow:0 0 0 3px var(--accent-glow);outline:none}
+.point-size-slider{-webkit-appearance:none;height:4px;border-radius:2px;background:var(--border-color);cursor:pointer;width:80px}
+.point-size-slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent-primary);box-shadow:0 0 4px var(--accent-glow)}
+.point-size-group{display:none;align-items:center;gap:4px;flex-wrap:nowrap}
+.point-size-group.expanded{display:flex}
+.toast{position:relative;background:var(--toast-bg);color:var(--text-primary);border:1px solid var(--border-color);border-radius:8px;padding:10px 20px;font-size:13px;box-shadow:0 4px 20px var(--accent-glow);pointer-events:none;animation:toastIn 0.2s ease,toastOut 0.3s ease 1.7s forwards;white-space:nowrap}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(10px)}}
+#toast-layer{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column-reverse;gap:8px;z-index:99999;pointer-events:none}
+#dialog-layer{position:fixed;inset:0;z-index:5000;pointer-events:none}
+.dialog-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;pointer-events:all;z-index:5000}
+.dialog-container{background:var(--bg-card);border-radius:16px;box-shadow:0 12px 50px var(--accent-glow);border:1px solid var(--border-color);display:flex;flex-direction:column;max-height:90vh;overflow:hidden}
+.dialog-title-bar{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border-color);flex-shrink:0}
+.dialog-title-bar h3{font-size:15px;font-weight:600;color:var(--text-primary)}
+.dialog-body{padding:16px 18px;overflow-y:auto;flex:1}
+.dialog-footer{padding:12px 18px;border-top:1px solid var(--border-color);display:flex;gap:8px;justify-content:flex-end;flex-shrink:0}
+.context-menu{position:fixed;background:var(--bg-card);border:1px solid var(--border-color);border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,0.4);overflow:hidden;min-width:160px;z-index:9000}
+.context-menu-item{padding:8px 16px;font-size:13px;cursor:pointer;color:var(--text-primary);transition:background 0.1s}
+.context-menu-item:hover{background:var(--bg-hover);color:var(--accent-secondary)}
+.conc-section-title{font-size:12px;font-weight:700;color:var(--accent-secondary);padding:6px 0 4px;text-transform:uppercase;letter-spacing:0.05em}
+details{border:1px solid var(--border-color);border-radius:8px;overflow:hidden}
+details summary{padding:8px 12px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text-secondary);background:var(--bg-secondary);list-style:none;display:flex;align-items:center;gap:6px;user-select:none}
+details summary::before{content:'▶';font-size:10px;transition:transform 0.2s}
+details[open] summary::before{transform:rotate(90deg)}
+details summary:hover{color:var(--accent-secondary)}
+.details-body{padding:10px;background:var(--bg-card)}
+.conc-row{display:flex;align-items:center;gap:4px;margin-bottom:6px;flex-wrap:nowrap}
+.conc-row label{font-size:11px;color:var(--text-muted);white-space:nowrap;min-width:52px}
+.conc-row input{flex:1;min-width:0;font-size:12px;padding:4px 6px}
+.conc-row select{font-size:12px;padding:4px 4px;min-width:0}
+.group-select{background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border-color);border-radius:4px;padding:2px 4px;font-size:12px;width:100%}
+.add-point-row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.add-point-row input{flex:1;min-width:0}
+.add-preview-text{font-size:11px;color:var(--accent-secondary);flex-shrink:0;min-width:120px}
+.conc-preview-table{width:100%;border-collapse:collapse;font-size:12px}
+.conc-preview-table th{background:var(--bg-secondary);padding:4px 8px;text-align:left;border-bottom:1px solid var(--border-color);font-size:11px;color:var(--text-secondary)}
+.conc-preview-table td{padding:4px 8px;border-bottom:1px solid var(--border-color);cursor:pointer}
+.conc-preview-table td:hover{background:var(--bg-hover)}
+.conc-preview-table td.conc-col-x{background:rgba(124,58,237,0.15);border-left:2px solid var(--accent-primary)}
+.conc-preview-table td.conc-col-y{background:rgba(245,158,11,0.15);border-left:2px solid var(--chart-selected)}
+.semi-card{border:2px solid var(--border-color);border-radius:10px;padding:12px 16px;cursor:pointer;transition:all 0.2s;margin-bottom:8px}
+.semi-card:hover{border-color:var(--accent-primary);background:var(--accent-flash)}
+.semi-card.selected{border-color:var(--accent-primary);background:var(--accent-flash)}
+.semi-card-title{font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:4px}
+.semi-card-desc{font-size:12px;color:var(--text-muted)}
+.preview-table-wrap{overflow:auto;max-height:280px}
+.preview-table{width:100%;border-collapse:collapse;font-size:12px}
+.preview-table th{position:sticky;top:0;background:var(--bg-secondary);padding:6px 10px;text-align:left;border-bottom:2px solid var(--accent-primary);font-size:11px;color:var(--text-secondary);cursor:pointer;user-select:none;white-space:nowrap}
+.preview-table th:hover{color:var(--accent-secondary)}
+.preview-table td{padding:4px 10px;border-bottom:1px solid var(--border-color)}
+.preview-table tr:nth-child(even) td{background:rgba(255,255,255,0.02)}
+.col-x-header{background:rgba(124,58,237,0.2)!important;color:var(--accent-secondary)!important}
+.col-y-header{background:rgba(245,158,11,0.2)!important;color:var(--chart-selected)!important}
+.data-preview-table{width:100%;border-collapse:collapse;font-size:12px}
+.data-preview-table th{position:sticky;top:0;background:var(--bg-secondary);padding:5px 8px;border-bottom:1px solid var(--border-color);font-size:11px;color:var(--text-secondary);white-space:nowrap;cursor:pointer;user-select:none}
+.data-preview-table td{padding:3px 8px;border-bottom:1px solid rgba(42,42,85,0.5);white-space:nowrap}
+.th-x{background:rgba(124,58,237,0.25)!important}
+.th-y{background:rgba(245,158,11,0.25)!important}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--border-color);border-top-color:var(--accent-primary);border-radius:50%;animation:spin 0.8s linear infinite;vertical-align:middle;margin-right:4px}
+.calc-row{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.calc-row label{font-size:12px;color:var(--text-secondary);white-space:nowrap}
+.calc-row input{width:90px;font-size:12px;padding:4px 6px}
+.calc-row select{font-size:12px;padding:4px 6px}
+</style>
+</head>
+<body>
+<div id="cdn-warning"></div>
+<div id="app">
+  <header id="topbar">
+    <div class="logo-area">
+      <span class="logo-icon">⚡</span>
+      <span class="logo-text" data-i18n-key="appTitle"></span>
+    </div>
+    <div class="topbar-center">
+      <span id="file-indicator" data-i18n-key="fileIndicatorEmpty"></span>
+    </div>
+    <div class="topbar-right">
+      <span id="status-points"></span>
+      <button id="lang-toggle" title="切换语言">中文</button>
+      <button id="theme-toggle">🌙</button>
+    </div>
+  </header>
+  <div id="main-layout">
+    <div id="left-panel-trigger" data-i18n-key="expandTrigger">▶</div>
+    <aside id="left-panel">
+      <div class="panel-header">
+        <span data-i18n-key="panelTitle"></span>
+        <button id="collapse-left" class="btn-small" data-i18n-key="collapseBtn">◀</button>
+      </div>
+      <div id="left-panel-inner">
+        <div class="conc-section-title" data-i18n-key="concSectionTitle"></div>
+        <details id="conc-method1" open>
+          <summary data-i18n-key="concMethod1"></summary>
+          <div class="details-body">
+            <div id="concentration-rows-container">
+              <div class="conc-row" id="conc-blank-row">
+                <label data-i18n-key="groupBlankLabel"></label>
+                <input type="number" value="0" disabled style="width:60px;opacity:0.5">
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:6px">
+              <button id="btn-add-conc-row" class="btn-secondary" style="flex:1;font-size:11px" data-i18n-key="btnAddConcRow"></button>
+              <button id="btn-del-conc-row" class="btn-secondary" style="flex:1;font-size:11px" data-i18n-key="btnDelConcRow"></button>
+            </div>
+          </div>
+        </details>
+        <details id="conc-method2">
+          <summary data-i18n-key="concMethod2"></summary>
+          <div class="details-body">
+            <button id="btn-import-conc" class="btn-secondary full-width" style="font-size:12px" data-i18n-key="btnImportConc"></button>
+            <p style="font-size:11px;color:var(--text-muted);margin-top:6px" data-i18n-key="concFileImportDesc"></p>
+            <div style="margin-top:8px">
+              <label style="font-size:11px;color:var(--text-secondary)" data-i18n-key="concUnitLabel"></label>
+              <select id="conc-file-unit-select" style="font-size:12px;margin-top:4px;width:100%">
+                <option value="mol" data-i18n-key="unitMol"></option>
+                <option value="mmol" data-i18n-key="unitMMol"></option>
+                <option value="umol" data-i18n-key="unitUMol"></option>
+                <option value="nmol" data-i18n-key="unitNMol"></option>
+              </select>
+            </div>
+            <div id="conc-file-preview" style="margin-top:8px;max-height:200px;overflow:auto;border-radius:8px;border:1px solid var(--border-color)"></div>
+          </div>
+        </details>
+        <details id="conc-method3">
+          <summary data-i18n-key="concMethod3"></summary>
+          <div class="details-body">
+            <button id="btn-open-calc" class="btn-secondary full-width" style="font-size:12px" data-i18n-key="btnOpenCalc"></button>
+          </div>
+        </details>
+        <div style="flex:1"></div>
+        <button id="btn-preview-output" class="btn-primary full-width" data-i18n-key="btnPreviewOutput"></button>
+      </div>
+    </aside>
+    <div id="left-resizer"></div>
+    <main id="center-panel">
+      <div id="toolbar">
+        <button id="btn-import-data" class="btn-primary" data-i18n-key="btnImportData"></button>
+        <input type="file" id="file-input" accept=".txt,.dat,.xls,.xlsx,.csv,.tsv" style="display:none">
+        <input type="file" id="conc-file-input" accept=".txt,.dat,.xls,.xlsx,.csv,.tsv" style="display:none">
+        <button id="btn-np" class="btn-small" data-i18n-key="btnNP"></button>
+        <div class="toolbar-sep"></div>
+        <button id="btn-add" class="btn-small" data-i18n-key="btnAdd"></button>
+        <button id="btn-delete" class="btn-small" data-i18n-key="btnDelete"></button>
+        <button id="btn-confirm" class="btn-small" data-i18n-key="btnConfirm"></button>
+        <button id="btn-left" class="btn-small" data-i18n-key="btnLeft"></button>
+        <button id="btn-right" class="btn-small" data-i18n-key="btnRight"></button>
+        <div class="toolbar-sep"></div>
+        <button id="btn-light-time" class="btn-small"></button>
+        <div class="toolbar-sep"></div>
+        <label style="font-size:12px;color:var(--text-secondary)" data-i18n-key="labelThreshold"></label>
+        <select id="threshold-select" style="font-size:12px;padding:4px 6px"></select>
+        <button id="btn-threshold-up" class="btn-small">↑</button>
+        <button id="btn-threshold-down" class="btn-small">↓</button>
+        <div class="toolbar-sep"></div>
+        <button id="btn-point-size-toggle" class="btn-small" data-i18n-key="labelPointSize"></button>
+        <div id="point-size-controls" class="point-size-group">
+          <label id="raw-size-label" style="font-size:11px;color:var(--text-muted)"></label>
+          <input type="range" id="raw-size-slider" class="point-size-slider" min="0.5" max="5.0" step="0.1" value="1.5">
+          <input type="number" id="raw-size-input" style="width:48px;font-size:12px;padding:3px 4px" min="0.5" max="5.0" step="0.1" value="1.5">
+          <div class="toolbar-sep"></div>
+          <label id="sel-size-label" style="font-size:11px;color:var(--text-muted)"></label>
+          <input type="range" id="sel-size-slider" class="point-size-slider" min="2.0" max="12.0" step="0.5" value="5.0">
+          <input type="number" id="sel-size-input" style="width:48px;font-size:12px;padding:3px 4px" min="2.0" max="12.0" step="0.5" value="5.0">
+        </div>
+      </div>
+      <div id="chart-wrapper">
+        <canvas id="mainChart"></canvas>
+        <div id="chart-empty-hint" data-i18n-key="chartEmptyHint"></div>
+        <div id="zoom-controls">
+          <button id="btn-zoom-in" class="btn-small" data-i18n-key="btnZoomIn"></button>
+          <button id="btn-zoom-out" class="btn-small" data-i18n-key="btnZoomOut"></button>
+          <button id="btn-zoom-reset" class="btn-small" data-i18n-key="btnZoomReset"></button>
+        </div>
+      </div>
+      <div id="chart-table-resizer"></div>
+      <div id="selected-points-section">
+        <div class="section-header">
+          <span id="selected-points-title"></span>
+        </div>
+        <div id="selected-points-table-wrapper">
+          <table id="selected-points-table">
+            <thead><tr id="table-header-row"></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<div id="dialog-layer"></div>
+<div id="toast-layer"></div>
+<script>
+// ============================================================
+// I18N
+// ============================================================
+const I18N = {
+zh: {
+  appTitle:'光电化学开路电位分析系统',fileIndicatorEmpty:'未导入数据文件',
+  fileIndicatorLoading:'正在解析：{name}...',fileIndicatorLoaded:'✓ {name}',
+  statusPoints:'{n}个选点',btnImportData:'📂 导入数据',btnNP:'N/P',
+  btnNPn:'▲ n型',btnNPp:'▼ p型',btnAdd:'➕ 添加',btnDelete:'✂ 删除',
+  btnConfirm:'✔ 确定',btnLeft:'← 左',btnRight:'→ 右',btnLightTime:'⏱ 时间间隔',
+  labelThreshold:'阈值',labelPointSize:'🔵 点大小',labelRaw:'原始:',labelSelected:'选点:',
+  btnZoomIn:'＋',btnZoomOut:'－',btnZoomReset:'⊡ 还原',
+  dialogDataPreviewTitle:'数据预览',dialogDataPreviewSetX:'设置为横坐标（X轴）',
+  dialogDataPreviewSetY:'设置为纵坐标（Y轴）',
+  dialogDataPreviewHeaderHint:'自动识别列名行为第{n}行（置信度:{p}%），如不正确请选择：',
+  dialogDataPreviewConfirmNoAxis:'⚠ 请先右键点击列名分别设置横坐标和纵坐标',
+  dialogDataPreviewBtnOk:'确定',dialogDataPreviewBtnCancel:'取消',
+  dialogSemiTitle:'请选择半导体类型',dialogSemiDesc:'光激发后的电位突越方向',
+  dialogSemiN:'▲ n型半导体',dialogSemiNDesc:'光激发后电位迅速增大（向上突越）',
+  dialogSemiP:'▼ p型半导体',dialogSemiPDesc:'光激发后电位迅速减小（向下突越）',
+  dialogAddTitle:'➕ 手动添加暗场点',dialogAddDesc:'输入暗场点横坐标，系统自动匹配最近数据点',
+  dialogAddPlaceholder:'输入横坐标值',dialogAddMatchPreview:'→ 匹配: (x={x}, y={y})',
+  dialogAddBtnPlus:'＋ 添加行',dialogAddBtnMinus:'－ 删除行',
+  dialogAddBtnOk:'✔ 确定',dialogAddBtnCancel:'取消',
+  dialogDeleteTitle:'✂ 删除已选点',dialogDeleteDesc:'输入横坐标匹配已选点，或在图表上点击使其高亮',
+  dialogDeleteHighlightList:'当前高亮点：',dialogDeleteNoneHighlighted:'（无高亮点）',
+  dialogDeleteBtnConfirm:'✔ 删除高亮点',dialogDeleteBtnCancel:'取消清除高亮',
+  dialogLightTimeTitle:'⏱ 光激发采样时间设置',dialogLightTimeDesc:'光电位采样时刻 = 暗场点时刻 + 此时间值',
+  dialogLightTimeUnit:'s（秒）',dialogLightTimeBtnOk:'✔ 确认',dialogLightTimeBtnCancel:'取消',
+  dialogLightTimeLabelInput:'时间值：',dialogLightTimeLabelQuickSelect:'快速选择：',
+  selectedPointsTitle:'已选点数据列表',selectedPointsTitleN:'已选点数据列表（{n}个点）',
+  selectedPointsEmpty:'暂无选点，请先导入数据并进行智能选点或手动添加',
+  colIndex:'#',colDarkTime:'暗场时间',colDarkPotential:'暗电位',
+  colLightTime:'光激发时间(s)',colLightPotential:'光电位',colDelta:'光暗差',
+  colGroup:'测试组别',colConfidence:'置信度',
+  groupUnassigned:'— 未分组',groupN:'第{n}组',
+  sortAsc:'升序 ↑',sortDesc:'降序 ↓',
+  rowMenuDelete:'🗑 删除该点',rowMenuEditX:'✏ 修改横坐标',
+  rowMenuEditGroup:'🏷 修改组别',rowMenuLocate:'🔍 在图表定位',rowMenuInfo:'📋 查看详情',
+  panelTitle:'分析参数',collapseBtn:'◀',expandTrigger:'▶',
+  concSectionTitle:'目标物浓度设置',concMethod1:'方式一：手动输入',
+  concMethod2:'方式二：文件导入',concMethod3:'方式三：实验折算',
+  btnAddConcRow:'＋ 添加组',btnDelConcRow:'－ 删除末组',groupBlankLabel:'第0组（空白）',
+  btnImportConc:'📂 导入浓度文件',concFileImportDesc:'导入后右键点击数值设置组别',
+  btnOpenCalc:'打开实验折算对话框',btnPreviewOutput:'📊 预览分析结果',
+  unitMol:'摩尔 (mol/L)',unitMMol:'毫摩尔 (mmol/L)',unitUMol:'微摩尔 (μmol/L)',unitNMol:'纳摩尔 (nmol/L)',
+  unitML:'毫升 (mL)',unitUL:'微升 (μL)',concUnitLabel:'浓度单位：',
+  concRightMenuSetGroup:'设为浓度组别',concRightMenuSetBlank:'设为空白组（第0组）',
+  concRightMenuDialogTitle:'设置浓度组别',
+  concRightMenuDialogDesc:'将此数值（{v}）设为第几组浓度？',
+  concRightMenuDialogLabel:'组别编号：',concRightMenuDialogBtnOk:'✔ 确定',
+  concRightMenuDialogBtnCancel:'取消',
+  dialogCalcTitle:'🧪 实验加标折算浓度',dialogCalcBlankLabel:'检测池原始空白溶液：',
+  dialogCalcVolumeLabel:'体积',dialogCalcAddStep:'第{n}次加入：',
+  dialogCalcConcLabel:'目标浓度',dialogCalcVolLabel:'加入体积',
+  dialogCalcBtnAddRow:'＋ 添加加标行',dialogCalcBtnDelRow:'－ 删除末行',
+  dialogCalcBtnCalc:'计算预览',dialogCalcBtnApply:'✔ 应用并关闭',dialogCalcBtnCancel:'取消',
+  dialogCalcColGroup:'组别',dialogCalcColAddConc:'加标浓度',dialogCalcColAddVol:'加标体积',
+  dialogCalcColTotalMol:'累计物质量(mol)',dialogCalcColTotalVol:'累计体积(L)',
+  dialogCalcColConc:'折算浓度(mol/L)',dialogCalcAppliedToast:'✓ 已应用{n}组浓度数据',
+  previewTitle:'分析结果预览',previewTitleFull:'{file} | 光激发时间: {t}s',
+  btnExportXlsx:'📥 导出xlsx',btnRefresh:'🔄 刷新',btnMinimize:'— 最小化',
+  btnRestore:'□ 还原',btnClose:'✕ 关闭',
+  table1Title:'表1：各组汇总统计',table2Title:'表2：线性拟合结果',table3Title:'表3：选点原始明细',
+  t1ColGroup:'组别编号',t1ColConcMol:'浓度(mol/L)',t1ColConcDisp:'浓度显示',
+  t1ColDarkMean:'暗电位均值(V)',t1ColLightMean:'光电位均值(V)',
+  t1ColDeltaMean:'光暗差均值(V)',t1ColDeltaStd:'光暗差标准偏差(V)',t1ColCount:'点数',
+  t2ColR:'r',t2ColR2:'r²',t2ColR2Adj:'调整后r²',t2ColA:'截距a',t2ColB:'斜率b',
+  t2ColP:'p值',t2ColStart:'起始组',t2ColEnd:'终止组',t2ColCount:'组数',
+  t3ColIndex:'序号',t3ColDarkTime:'暗场时间',t3ColDarkV:'暗电位(V)',
+  t3ColLightT:'光激发时间(s)',t3ColLightV:'光电位(V)',t3ColDelta:'光暗差(V)',
+  t3ColGroup:'组别',t3ColConc:'浓度(mol/L)',
+  chartRawLabel:'原始数据',chartSelectedLabel:'已选暗场点',chartHighlightLabel:'高亮选点',
+  chartEmptyHint:'请导入数据文件后绘制散点图',
+  toastClickToMove:'已选中，使用←→键移动，Enter确认',toastNoMoving:'⚠ 请先在图表上点击一个已选点',
+  toastMoveConfirmed:'✓ 已确认新位置',toastUndone:'↩ 已撤销',toastRedone:'↪ 已重做',
+  toastNothingToUndo:'⚠ 没有可撤销的操作',toastNothingToRedo:'⚠ 没有可重做的操作',
+  toastAutoSelectDone:'✓ 智能选点完成：共找到{n}个暗场点',
+  toastAutoSelectNone:'⚠ 智能选点未找到突越点，建议调低阈值或手动添加',
+  toastExported:'✓ 已导出 Excel 文件',toastResetZoom:'已还原视图',
+  toastDeleteConfirm:'✓ 已删除{n}个选点',toastTimingWarning:' ⚠时间偏差',
+  toastSemiRequired:'请先选择半导体类型',toastNoRawData:'⚠ 请先导入数据文件并设置坐标轴',
+  toastAddedN:'✓ 已添加{n}个点',toastPointSizeUpdated:'✓ 点大小已更新',
+  toastConcApplied:'✓ 浓度数据已更新',
+  confirmDeleteHighlighted:'确认删除{n}个高亮选点？',
+  statusMoveMode:'移动模式：←→移动，Enter确认，Esc取消',
+  thresholdLabel0:'极极低',thresholdLabel1:'极低',thresholdLabel2:'低',
+  thresholdLabel3:'中低',thresholdLabel4:'中',thresholdLabel5:'中高',
+  thresholdLabel6:'高',thresholdLabel7:'极高',thresholdLabel8:'极极高',
+  thresholdLabel9:'超高',thresholdLabel10:'极超高',
+  cdnError:'⚠ 以下库加载失败，部分功能可能不可用：{libs}',
+  editXDialogTitle:'修改横坐标',editXDialogDesc:'输入新横坐标值，系统将匹配最近数据点',
+  editXDialogLabel:'新横坐标：',editXDialogPreview:'→ 匹配: (x={x}, y={y})',
+  editXDialogBtnOk:'✔ 确定',editXDialogBtnCancel:'取消',
+  editGroupDialogTitle:'修改测试组别',editGroupDialogLabel:'选择组别：',
+  editGroupDialogBtnOk:'✔ 确定',editGroupDialogBtnCancel:'取消',
+  infoDialogTitle:'选点详情',infoDialogBtnClose:'关闭',
+  switchLangTitle:'切换语言',
+},
+en: {
+  appTitle:'PEC Open-Circuit Potential Analysis',fileIndicatorEmpty:'No data file imported',
+  fileIndicatorLoading:'Parsing: {name}...',fileIndicatorLoaded:'✓ {name}',
+  statusPoints:'{n} points selected',btnImportData:'📂 Import Data',btnNP:'N/P',
+  btnNPn:'▲ n-type',btnNPp:'▼ p-type',btnAdd:'➕ Add',btnDelete:'✂ Delete',
+  btnConfirm:'✔ Confirm',btnLeft:'← Left',btnRight:'→ Right',btnLightTime:'⏱ Time Interval',
+  labelThreshold:'Threshold',labelPointSize:'🔵 Point Size',labelRaw:'Raw:',labelSelected:'Sel:',
+  btnZoomIn:'＋',btnZoomOut:'－',btnZoomReset:'⊡ Reset',
+  dialogDataPreviewTitle:'Data Preview',dialogDataPreviewSetX:'Set as X-axis',
+  dialogDataPreviewSetY:'Set as Y-axis',
+  dialogDataPreviewHeaderHint:'Auto-detected header at row {n} (confidence:{p}%), select if incorrect:',
+  dialogDataPreviewConfirmNoAxis:'⚠ Please right-click column headers to set X and Y axes',
+  dialogDataPreviewBtnOk:'OK',dialogDataPreviewBtnCancel:'Cancel',
+  dialogSemiTitle:'Select Semiconductor Type',dialogSemiDesc:'Potential jump direction after light excitation',
+  dialogSemiN:'▲ n-type Semiconductor',dialogSemiNDesc:'Potential rises rapidly after light excitation',
+  dialogSemiP:'▼ p-type Semiconductor',dialogSemiPDesc:'Potential drops rapidly after light excitation',
+  dialogAddTitle:'➕ Add Dark-field Point',dialogAddDesc:'Enter X-coordinate, system auto-matches nearest data point',
+  dialogAddPlaceholder:'Enter X value',dialogAddMatchPreview:'→ Match: (x={x}, y={y})',
+  dialogAddBtnPlus:'＋ Add Row',dialogAddBtnMinus:'－ Remove Row',
+  dialogAddBtnOk:'✔ OK',dialogAddBtnCancel:'Cancel',
+  dialogDeleteTitle:'✂ Delete Selected Points',dialogDeleteDesc:'Enter X to match selected points or click on chart to highlight',
+  dialogDeleteHighlightList:'Currently highlighted:',dialogDeleteNoneHighlighted:'(none)',
+  dialogDeleteBtnConfirm:'✔ Delete Highlighted',dialogDeleteBtnCancel:'Cancel & Clear Highlight',
+  dialogLightTimeTitle:'⏱ Light Excitation Sampling Time',dialogLightTimeDesc:'Light potential time = Dark point time + this value',
+  dialogLightTimeUnit:'s (seconds)',dialogLightTimeBtnOk:'✔ Confirm',dialogLightTimeBtnCancel:'Cancel',
+  dialogLightTimeLabelInput:'Time:',dialogLightTimeLabelQuickSelect:'Quick select:',
+  selectedPointsTitle:'Selected Points List',selectedPointsTitleN:'Selected Points ({n} points)',
+  selectedPointsEmpty:'No points selected. Import data and use auto-select or add manually.',
+  colIndex:'#',colDarkTime:'Dark Time',colDarkPotential:'Dark Potential',
+  colLightTime:'Light Time(s)',colLightPotential:'Light Potential',colDelta:'Delta',
+  colGroup:'Group',colConfidence:'Confidence',
+  groupUnassigned:'— Unassigned',groupN:'Group {n}',
+  sortAsc:'Asc ↑',sortDesc:'Desc ↓',
+  rowMenuDelete:'🗑 Delete Point',rowMenuEditX:'✏ Edit X',
+  rowMenuEditGroup:'🏷 Edit Group',rowMenuLocate:'🔍 Locate on Chart',rowMenuInfo:'📋 Details',
+  panelTitle:'Analysis Parameters',collapseBtn:'◀',expandTrigger:'▶',
+  concSectionTitle:'Target Concentration',concMethod1:'Method 1: Manual Input',
+  concMethod2:'Method 2: File Import',concMethod3:'Method 3: Calc from Experiment',
+  btnAddConcRow:'＋ Add Group',btnDelConcRow:'－ Remove Last',groupBlankLabel:'Group 0 (Blank)',
+  btnImportConc:'📂 Import Conc. File',concFileImportDesc:'Right-click values to assign groups after import',
+  btnOpenCalc:'Open Experiment Calculator',btnPreviewOutput:'📊 Preview Results',
+  unitMol:'Molar (mol/L)',unitMMol:'Millimolar (mmol/L)',unitUMol:'Micromolar (μmol/L)',unitNMol:'Nanomolar (nmol/L)',
+  unitML:'Milliliter (mL)',unitUL:'Microliter (μL)',concUnitLabel:'Concentration unit:',
+  concRightMenuSetGroup:'Set as concentration group',concRightMenuSetBlank:'Set as blank (Group 0)',
+  concRightMenuDialogTitle:'Set Concentration Group',
+  concRightMenuDialogDesc:'Assign value ({v}) to which group?',
+  concRightMenuDialogLabel:'Group number:',concRightMenuDialogBtnOk:'✔ OK',
+  concRightMenuDialogBtnCancel:'Cancel',
+  dialogCalcTitle:'🧪 Standard Addition Calculator',dialogCalcBlankLabel:'Original blank solution:',
+  dialogCalcVolumeLabel:'Volume',dialogCalcAddStep:'Addition {n}:',
+  dialogCalcConcLabel:'Target Conc.',dialogCalcVolLabel:'Added Volume',
+  dialogCalcBtnAddRow:'＋ Add Row',dialogCalcBtnDelRow:'－ Remove Last',
+  dialogCalcBtnCalc:'Calculate Preview',dialogCalcBtnApply:'✔ Apply & Close',dialogCalcBtnCancel:'Cancel',
+  dialogCalcColGroup:'Group',dialogCalcColAddConc:'Added Conc.',dialogCalcColAddVol:'Added Vol.',
+  dialogCalcColTotalMol:'Total Moles(mol)',dialogCalcColTotalVol:'Total Vol.(L)',
+  dialogCalcColConc:'Calc. Conc.(mol/L)',dialogCalcAppliedToast:'✓ Applied {n} concentration groups',
+  previewTitle:'Analysis Results Preview',previewTitleFull:'{file} | Light time: {t}s',
+  btnExportXlsx:'📥 Export xlsx',btnRefresh:'🔄 Refresh',btnMinimize:'— Minimize',
+  btnRestore:'□ Restore',btnClose:'✕ Close',
+  table1Title:'Table 1: Group Summary Statistics',table2Title:'Table 2: Linear Regression Results',table3Title:'Table 3: Raw Selected Points',
+  t1ColGroup:'Group ID',t1ColConcMol:'Conc.(mol/L)',t1ColConcDisp:'Conc. Display',
+  t1ColDarkMean:'Dark Mean(V)',t1ColLightMean:'Light Mean(V)',
+  t1ColDeltaMean:'Delta Mean(V)',t1ColDeltaStd:'Delta Std(V)',t1ColCount:'Count',
+  t2ColR:'r',t2ColR2:'r²',t2ColR2Adj:'Adj. r²',t2ColA:'Intercept a',t2ColB:'Slope b',
+  t2ColP:'p-value',t2ColStart:'Start Group',t2ColEnd:'End Group',t2ColCount:'Groups',
+  t3ColIndex:'#',t3ColDarkTime:'Dark Time',t3ColDarkV:'Dark V(V)',
+  t3ColLightT:'Light T(s)',t3ColLightV:'Light V(V)',t3ColDelta:'Delta(V)',
+  t3ColGroup:'Group',t3ColConc:'Conc.(mol/L)',
+  chartRawLabel:'Raw Data',chartSelectedLabel:'Selected Points',chartHighlightLabel:'Highlighted',
+  chartEmptyHint:'Import a data file to display scatter plot',
+  toastClickToMove:'Selected. Use ←→ to move, Enter to confirm',toastNoMoving:'⚠ Click a selected point on chart first',
+  toastMoveConfirmed:'✓ Position confirmed',toastUndone:'↩ Undone',toastRedone:'↪ Redone',
+  toastNothingToUndo:'⚠ Nothing to undo',toastNothingToRedo:'⚠ Nothing to redo',
+  toastAutoSelectDone:'✓ Auto-select done: {n} dark-field points found',
+  toastAutoSelectNone:'⚠ No jumps detected. Try lower threshold or add manually',
+  toastExported:'✓ Excel file exported',toastResetZoom:'View reset',
+  toastDeleteConfirm:'✓ Deleted {n} points',toastTimingWarning:' ⚠ Timing deviation',
+  toastSemiRequired:'Please select semiconductor type first',toastNoRawData:'⚠ Import data file and set axes first',
+  toastAddedN:'✓ Added {n} points',toastPointSizeUpdated:'✓ Point size updated',
+  toastConcApplied:'✓ Concentration data updated',
+  confirmDeleteHighlighted:'Delete {n} highlighted points?',
+  statusMoveMode:'Move mode: ←→ to move, Enter confirm, Esc cancel',
+  thresholdLabel0:'Ultra-Low',thresholdLabel1:'Very Low',thresholdLabel2:'Low',
+  thresholdLabel3:'Med-Low',thresholdLabel4:'Medium',thresholdLabel5:'Med-High',
+  thresholdLabel6:'High',thresholdLabel7:'Very High',thresholdLabel8:'Ultra-High',
+  thresholdLabel9:'Super',thresholdLabel10:'Max',
+  cdnError:'⚠ Failed to load libraries: {libs}',
+  editXDialogTitle:'Edit X Coordinate',editXDialogDesc:'Enter new X value, system matches nearest point',
+  editXDialogLabel:'New X:',editXDialogPreview:'→ Match: (x={x}, y={y})',
+  editXDialogBtnOk:'✔ OK',editXDialogBtnCancel:'Cancel',
+  editGroupDialogTitle:'Edit Group',editGroupDialogLabel:'Select group:',
+  editGroupDialogBtnOk:'✔ OK',editGroupDialogBtnCancel:'Cancel',
+  infoDialogTitle:'Point Details',infoDialogBtnClose:'Close',
+  switchLangTitle:'Switch Language',
+}
+};
+
+// ============================================================
+// AppState
+// ============================================================
+const AppState = {
+  lang: localStorage.getItem('lang') || 'zh',
+  theme: localStorage.getItem('theme') || 'dark',
+  pointSize: {raw:1.5, selected:5.0, highlighted:7.0},
+  rawData: [], columns: [], headerRowIndex: 0,
+  xCol: '', yCol: '', fileName: '',
+  rawPoints: [], rawPointsIndex: null,
+  semiconductorType: null,
+  lightTime: 1.0, thresholdLevel: 4,
+  thresholdOptions: [
+    {label_zh:'极极低',label_en:'Ultra-Low',k:0.2},
+    {label_zh:'极低',label_en:'Very Low',k:0.5},
+    {label_zh:'低',label_en:'Low',k:1.0},
+    {label_zh:'中低',label_en:'Med-Low',k:1.5},
+    {label_zh:'中',label_en:'Medium',k:2.0},
+    {label_zh:'中高',label_en:'Med-High',k:3.0},
+    {label_zh:'高',label_en:'High',k:5.0},
+    {label_zh:'极高',label_en:'Very High',k:8.0},
+    {label_zh:'极极高',label_en:'Ultra-High',k:15.0},
+    {label_zh:'超高',label_en:'Super',k:30.0},
+    {label_zh:'极超高',label_en:'Max',k:60.0}
+  ],
+  selectedPoints: [], concentrationList: [],
+  baselineStats: {robustStd:0, quietStd:0, jumpThreshold:0, diffs:[], detectedJumps:[]},
+  previewWindows: [], chartInstance: null,
+  undoStack: [], redoStack: [],
+  selectedPointsSort: {col:null, dir:'asc'},
+  table1Sort: {col:null, dir:'asc'},
+  table2Sort: {col:'r2', dir:'desc'},
+  highlightTimer: null, hasTimingWarning: false, syncScheduled: false,
+  chartZoomState: null, isUserZoomed: false
+};
+
+// ============================================================
+// UTILS
+// ============================================================
+function t(key, params={}) {
+  let str = I18N[AppState.lang]?.[key] ?? I18N['zh']?.[key] ?? key;
+  Object.entries(params).forEach(([k,v]) => {
+    str = str.replace(new RegExp(`\\{${k}\\}`,'g'), String(v));
+  });
+  return str;
+}
+function formatValue(v) {
+  if (v===null||v===undefined||isNaN(v)) return '—';
+  if (Math.abs(v)>=1e5||(Math.abs(v)<1e-3&&v!==0)) return v.toExponential(4);
+  const mag = Math.abs(v)>0 ? Math.floor(Math.log10(Math.abs(v))) : 0;
+  const decimals = Math.max(2, Math.min(6, 4-mag));
+  return v.toFixed(decimals);
+}
+function formatScientific(v) {
+  if (!v&&v!==0) return '—'; if(v===0) return '0';
+  return v.toExponential(3);
+}
+function clamp(v,mn,mx){return Math.min(mx,Math.max(mn,v))}
+function mean(arr){if(!arr.length)return NaN;return arr.reduce((s,v)=>s+v,0)/arr.length}
+function std(arr){if(arr.length<2)return 0;const m=mean(arr);return Math.sqrt(arr.reduce((s,v)=>s+(v-m)**2,0)/(arr.length-1))}
+function median(arr){if(!arr.length)return NaN;const s=arr.slice().sort((a,b)=>a-b);const m=Math.floor(s.length/2);return s.length%2===0?(s[m-1]+s[m])/2:s[m]}
+function deepClone(obj){return JSON.parse(JSON.stringify(obj))}
+function generateUUID(){return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&0x3|0x8)).toString(16)})}
+function getCssVar(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim()}
+function toMolPerLiter(value,unit){const map={mol:1,mmol:1e-3,umol:1e-6,nmol:1e-9};return value*(map[unit]||1)}
+function normalCDF(x){const a1=0.254829592,a2=-0.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=0.3275911;const sign=x<0?-1:1;x=Math.abs(x)/Math.sqrt(2);const tt=1/(1+p*x);const y=1-(((((a5*tt+a4)*tt)+a3)*tt+a2)*tt+a1)*tt*Math.exp(-x*x);return 0.5*(1+sign*y)}
+function approximateTTestP(t_stat,df){const z=Math.abs(t_stat)*(1-1/(4*df))/Math.sqrt(1+t_stat*t_stat/(2*df));const p=2*(1-normalCDF(z));return Math.max(0,Math.min(1,p))}
+function showToast(message,duration=2000){const toast=document.createElement('div');toast.className='toast';toast.textContent=message;document.getElementById('toast-layer').appendChild(toast);setTimeout(()=>{toast.style.animation='toastOut 0.3s ease forwards';setTimeout(()=>toast.remove(),300)},duration)}
+function closeDialog(id){const el=document.getElementById(id);if(!el)return;const overlay=el.closest('.dialog-overlay');if(overlay)overlay.remove();else el.remove()}
+function isInputFocused(){return['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)}
+function getTopDialog(){const d=document.querySelectorAll('#dialog-layer .dialog-container');return d.length?d[d.length-1]:null}
+
+let syncScheduled=false;
+function syncAll(){
+  if(syncScheduled)return;syncScheduled=true;
+  requestAnimationFrame(()=>{
+    syncScheduled=false;
+    renderSelectedPointsOnChart();
+    renderSelectedPointsTable();
+    updateStatusBar();
+    AppState.previewWindows.filter(pw=>!pw.minimized).forEach(pw=>pw.refresh());
+  });
+}
+
+// ============================================================
+// THEME
+// ============================================================
+function toggleTheme(){
+  AppState.theme=AppState.theme==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',AppState.theme);
+  localStorage.setItem('theme',AppState.theme);
+  document.getElementById('theme-toggle').textContent=AppState.theme==='dark'?'🌙':'☀️';
+  applyChartTheme();
+}
+function applyChartTheme(){
+  if(!AppState.chartInstance)return;
+  const chart=AppState.chartInstance;
+  const ds=chart.data.datasets;
+  ds[0].backgroundColor=getCssVar('--chart-raw-bg');ds[0].borderColor=getCssVar('--chart-raw');
+  ds[1].backgroundColor=getCssVar('--chart-sel-bg');ds[1].borderColor=getCssVar('--chart-selected');
+  ds[2].backgroundColor=getCssVar('--chart-hi-bg');ds[2].borderColor=getCssVar('--chart-highlight');
+  chart.options.scales.x.grid.color=getCssVar('--chart-grid');
+  chart.options.scales.x.ticks.color=getCssVar('--chart-axis');
+  chart.options.scales.x.title.color=getCssVar('--chart-axis');
+  chart.options.scales.y.grid.color=getCssVar('--chart-grid');
+  chart.options.scales.y.ticks.color=getCssVar('--chart-axis');
+  chart.options.scales.y.title.color=getCssVar('--chart-axis');
+  chart.options.plugins.legend.labels.color=getCssVar('--text-primary');
+  chart.update('none');
+}
+
+// ============================================================
+// LANGUAGE
+// ============================================================
+function applyLanguageToAllElements(){
+  document.querySelectorAll('[data-i18n-key]').forEach(el=>{
+    const key=el.dataset.i18nKey;
+    const params=JSON.parse(el.dataset.i18nParams||'{}');
+    const suffix=el.dataset.i18nSuffix||'';
+    const text=t(key,params)+suffix;
+    if(el.dataset.i18nHtml==='1')el.innerHTML=text;
+    else el.textContent=text;
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{el.placeholder=t(el.dataset.i18nPlaceholder)});
+  document.querySelectorAll('[data-i18n-title]').forEach(el=>{el.title=t(el.dataset.i18nTitle)});
+}
+
+function refreshAllSelectOptions(){
+  // Threshold
+  const thresholdSelect=document.getElementById('threshold-select');
+  if(thresholdSelect){
+    const cv=thresholdSelect.value;
+    thresholdSelect.innerHTML='';
+    AppState.thresholdOptions.forEach((opt,idx)=>{
+      const o=document.createElement('option');o.value=idx;
+      o.textContent=AppState.lang==='zh'?opt.label_zh:opt.label_en;
+      thresholdSelect.appendChild(o);
+    });
+    thresholdSelect.value=cv;
+  }
+  // Conc unit selects
+  document.querySelectorAll('.conc-unit-select').forEach(select=>{
+    const cv=select.value;
+    select.querySelectorAll('option').forEach(opt=>{const key=opt.dataset.i18nKey;if(key)opt.textContent=t(key)});
+    select.value=cv;
+  });
+  // File unit select
+  const cfu=document.getElementById('conc-file-unit-select');
+  if(cfu){const cv=cfu.value;cfu.querySelectorAll('option').forEach(opt=>{const key=opt.dataset.i18nKey;if(key)opt.textContent=t(key)});cfu.value=cv;}
+  // Group selects
+  document.querySelectorAll('.group-select').forEach(select=>{
+    const cv=select.value;
+    const noneOpt=select.querySelector('option[value=""]');
+    if(noneOpt)noneOpt.textContent=t('groupUnassigned');
+    select.value=cv;
+  });
+  // Vol unit selects
+  document.querySelectorAll('.vol-unit-select').forEach(select=>{
+    const cv=select.value;
+    select.querySelectorAll('option').forEach(opt=>{const key=opt.dataset.i18nKey;if(key)opt.textContent=t(key)});
+    select.value=cv;
+  });
+  // Light time select if open
+  const timeSelect=document.getElementById('light-time-select');
+  if(timeSelect){
+    const cv=timeSelect.value;timeSelect.innerHTML='';
+    for(let v=0.1;v<=10.001;v=Math.round((v+0.1)*10)/10){
+      const o=document.createElement('option');o.value=v.toFixed(1);
+      o.textContent=v.toFixed(1)+' '+t('dialogLightTimeUnit');timeSelect.appendChild(o);
+    }
+    timeSelect.value=cv;
+  }
+}
+
+function rebuildTableHeaders(){
+  const tr=document.getElementById('table-header-row');
+  if(!tr)return;
+  tr.querySelectorAll('th').forEach(th=>{
+    const key=th.dataset.i18nKey;
+    const suffix=th.dataset.i18nSuffix||'';
+    if(key)th.textContent=t(key)+suffix;
+  });
+}
+
+function updateChartLabels(){
+  if(!AppState.chartInstance)return;
+  const ds=AppState.chartInstance.data.datasets;
+  ds[0].label=t('chartRawLabel')+(AppState.xCol&&AppState.yCol?` (${AppState.xCol} vs ${AppState.yCol})`:'');
+  ds[1].label=t('chartSelectedLabel');
+  ds[2].label=t('chartHighlightLabel');
+  AppState.chartInstance.options.scales.x.title.text=AppState.xCol||'X';
+  AppState.chartInstance.options.scales.y.title.text=AppState.yCol||'Y';
+  AppState.chartInstance.update('none');
+}
+
+function switchLanguage(){
+  AppState.lang=AppState.lang==='zh'?'en':'zh';
+  localStorage.setItem('lang',AppState.lang);
+  document.getElementById('lang-toggle').textContent=AppState.lang==='zh'?'中文':'EN';
+  applyLanguageToAllElements();
+  refreshAllSelectOptions();
+  // Hard-coded special elements
+  const fi=document.getElementById('file-indicator');
+  if(fi&&!AppState.fileName)fi.textContent=t('fileIndicatorEmpty');
+  updateStatusBar();
+  const npBtn=document.getElementById('btn-np');
+  if(npBtn){
+    if(AppState.semiconductorType==='n')npBtn.textContent=t('btnNPn');
+    else if(AppState.semiconductorType==='p')npBtn.textContent=t('btnNPp');
+    else npBtn.textContent=t('btnNP');
+  }
+  const ltBtn=document.getElementById('btn-light-time');
+  if(ltBtn)ltBtn.textContent=t('btnLightTime')+': '+AppState.lightTime.toFixed(1)+'s';
+  const rawLabel=document.getElementById('raw-size-label');
+  const selLabel=document.getElementById('sel-size-label');
+  if(rawLabel)rawLabel.textContent=t('labelRaw');
+  if(selLabel)selLabel.textContent=t('labelSelected');
+  const emptyHint=document.getElementById('chart-empty-hint');
+  if(emptyHint)emptyHint.textContent=t('chartEmptyHint');
+  rebuildTableHeaders();
+  updateChartLabels();
+  AppState.previewWindows.forEach(pw=>pw.refresh());
+  renderSelectedPointsTable();
+}
+
+// ============================================================
+// LEFT PANEL COLLAPSE
+// ============================================================
+function toggleLeftPanel(){
+  const panel=document.getElementById('left-panel');
+  const trigger=document.getElementById('left-panel-trigger');
+  const collapsed=panel.classList.contains('collapsed');
+  if(collapsed){panel.classList.remove('collapsed');trigger.style.display='none';}
+  else{panel.classList.add('collapsed');trigger.style.display='flex';}
+  localStorage.setItem('leftPanelCollapsed',!collapsed);
+  setTimeout(()=>AppState.chartInstance?.resize(),300);
+}
+
+// ============================================================
+// FILE IMPORT
+// ============================================================
+function detectDelimiter(lines){
+  const seps=[',','\t',';','|'];
+  let best=null,bestScore=-1;
+  for(const sep of seps){
+    const counts=lines.slice(0,15).map(l=>l.split(sep).length-1);
+    const m=mean(counts);const s=std(counts);
+    const score=m/(s+0.1);
+    if(score>bestScore&&m>0.5){bestScore=score;best=sep;}
+  }
+  if(!best){
+    const spaceCounts=lines.slice(0,15).map(l=>l.trim().split(/\s+/).length-1);
+    if(mean(spaceCounts)>0.5)return /\s+/;
+  }
+  return best||',';
+}
+
+function detectHeaderRow(rawMatrix){
+  const checkRows=Math.min(25,rawMatrix.length);
+  const colCounts=rawMatrix.slice(0,checkRows).map(r=>r.length);
+  const colMode=colCounts.sort((a,b)=>a-b)[Math.floor(colCounts.length/2)]||0;
+  const scores=[];
+  const kwRe=/time|t|potential|voltage|e|v|current|i|s|ms|sample|序号|时间|电位|电压|电流|index|x|y/i;
+  for(let i=0;i<checkRows;i++){
+    const row=rawMatrix[i];if(!row||!row.length){scores.push(0);continue;}
+    let numRate=0,textRate=0,kwRate=0,uniqueRate=0,colScore=0;
+    const nonEmpty=row.filter(c=>String(c).trim()!=='');
+    if(!nonEmpty.length){scores.push(0);continue;}
+    numRate=nonEmpty.filter(c=>!isNaN(parseFloat(c))&&isFinite(c)).length/nonEmpty.length;
+    textRate=nonEmpty.filter(c=>/[a-zA-Z\u4e00-\u9fa5]/.test(c)).length/nonEmpty.length;
+    kwRate=nonEmpty.filter(c=>kwRe.test(c)).length/nonEmpty.length;
+    const uniq=new Set(nonEmpty.map(c=>c.trim())).size;
+    uniqueRate=uniq/nonEmpty.length;
+    const diff=Math.abs(row.length-colMode);
+    colScore=diff<=1?1.0:diff===2?0.5:0;
+    const d1=1-numRate;
+    const d2=textRate*0.6+kwRate*0.4;
+    const d3=colScore;
+    const d4=uniqueRate;
+    let prior=0;
+    if(i===0)prior=0.10;else if(i===1)prior=0.08;else if(i===2)prior=0.06;else if(i===3)prior=0.04;else if(i===4)prior=0.02;
+    const score=d1*0.35+d2*0.30+d3*0.20+d4*0.10+prior*0.05;
+    scores.push(score);
+  }
+  let bestIdx=0,bestScore=-1,secondScore=-1;
+  scores.forEach((s,i)=>{if(s>bestScore){secondScore=bestScore;bestScore=s;bestIdx=i;}else if(s>secondScore)secondScore=s;});
+  const lowConf=bestScore<0.5||(bestScore-secondScore<0.10);
+  return{headerRowIndex:bestIdx,confidence:Math.round(bestScore*100),lowConf};
+}
+
+async function parseFileToMatrix(file){
+  return new Promise((resolve,reject)=>{
+    const ext=file.name.split('.').pop().toLowerCase();
+    if(ext==='xls'||ext==='xlsx'){
+      const reader=new FileReader();
+      reader.onload=e=>{
+        try{
+          const wb=XLSX.read(e.target.result,{type:'array',cellDates:true,raw:false});
+          const ws=wb.Sheets[wb.SheetNames[0]];
+          const matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false});
+          resolve(matrix.map(r=>r.map(c=>String(c).trim())));
+        }catch(err){reject(err)}
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      const reader=new FileReader();
+      reader.onload=e=>{
+        try{
+          let text=e.target.result;
+          if(typeof text!=='string'){
+            try{text=new TextDecoder('utf-8').decode(text);}catch(x){}
+            const fffd=(text.match(/\ufffd/g)||[]).length/text.length;
+            if(fffd>0.05){try{text=new TextDecoder('gbk').decode(e.target.result);}catch(x){}}
+          }
+          const lines=text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').filter(l=>l.trim()!=='');
+          const sep=detectDelimiter(lines.slice(0,15));
+          const matrix=lines.map(l=>(typeof sep==='string'?l.split(sep):l.trim().split(sep)).map(c=>c.trim()));
+          resolve(matrix);
+        }catch(err){reject(err)}
+      };
+      if(ext==='csv'||ext==='txt'||ext==='dat'||ext==='tsv'){reader.readAsText(file,'utf-8');}
+      else reader.readAsText(file,'utf-8');
+    }
+  });
+}
+
+async function handleFileImport(file){
+  if(!file)return;
+  AppState.fileName=file.name;
+  const fi=document.getElementById('file-indicator');
+  fi.textContent=t('fileIndicatorLoading',{name:file.name});
+  fi.style.color='var(--chart-selected)';
+  const btn=document.getElementById('btn-import-data');
+  btn.innerHTML='<span class="spinner"></span>'+t('btnImportData');btn.disabled=true;
+  await new Promise(r=>setTimeout(r,0));
+  try{
+    const matrix=await parseFileToMatrix(file);
+    const{headerRowIndex,confidence,lowConf}=detectHeaderRow(matrix);
+    AppState.headerRowIndex=headerRowIndex;
+    AppState.rawMatrix=matrix;
+    AppState.rawMatrixConf=confidence;
+    AppState.rawMatrixLowConf=lowConf;
+    const hrow=matrix[headerRowIndex]||[];
+    AppState.columns=hrow.map((c,i)=>c.trim()||`列${i+1}`);
+    AppState.rawData=[];
+    for(let i=headerRowIndex+1;i<matrix.length;i++){
+      const row=matrix[i];if(!row||!row.length)continue;
+      const obj={};
+      AppState.columns.forEach((col,ci)=>{obj[col]=row[ci]??''});
+      AppState.rawData.push(obj);
+    }
+    fi.textContent=t('fileIndicatorLoaded',{name:file.name});
+    fi.style.color='var(--text-positive)';
+    showDataPreviewDialog(matrix,headerRowIndex,confidence,lowConf);
+  }catch(err){
+    fi.textContent='⚠ '+err.message;fi.style.color='var(--text-negative)';
+    showToast('⚠ 文件解析失败: '+err.message);
+  } finally{
+    btn.innerHTML=t('btnImportData');btn.disabled=false;
+  }
+}
+
+function buildRawPoints(){
+  if(!AppState.xCol||!AppState.yCol)return;
+  const pts=[];
+  AppState.rawData.forEach(row=>{
+    const x=parseFloat(row[AppState.xCol]);
+    const y=parseFloat(row[AppState.yCol]);
+    if(!isNaN(x)&&!isNaN(y))pts.push({x,y});
+  });
+  pts.sort((a,b)=>a.x-b.x);
+  AppState.rawPoints=pts;
+  AppState.rawPointsIndex=new Map(pts.map((p,i)=>[p.x,i]));
+}
+
+function findNearestPoint(targetX){
+  const pts=AppState.rawPoints;
+  if(!pts.length)return null;
+  let lo=0,hi=pts.length-1;
+  while(lo<hi){const mid=Math.floor((lo+hi)/2);if(pts[mid].x<targetX)lo=mid+1;else hi=mid;}
+  let best=lo;let bestDist=Math.abs(pts[lo].x-targetX);
+  for(const idx of[lo-1,lo,lo+1]){
+    if(idx>=0&&idx<pts.length){const d=Math.abs(pts[idx].x-targetX);if(d<bestDist){bestDist=d;best=idx;}}
+  }
+  return{...pts[best],index:best};
+}
+
+// ============================================================
+// DATA PREVIEW DIALOG
+// ============================================================
+function showDataPreviewDialog(matrix,headerRowIndex,confidence,lowConf){
+  const overlay=document.createElement('div');overlay.className='dialog-overlay';
+  const container=document.createElement('div');container.className='dialog-container';
+  container.id='data-preview-dialog';container.style.cssText='width:88vw;max-height:88vh';
+  
+  // Title bar
+  const tbar=document.createElement('div');tbar.className='dialog-title-bar';
+  const title=document.createElement('h3');title.setAttribute('data-i18n-key','dialogDataPreviewTitle');title.textContent=t('dialogDataPreviewTitle');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-icon';closeBtn.textContent='×';
+  closeBtn.onclick=()=>overlay.remove();
+  tbar.appendChild(title);tbar.appendChild(closeBtn);
+  
+  // Body
+  const body=document.createElement('div');body.className='dialog-body';
+  
+  // Header row selector
+  const hintDiv=document.createElement('div');
+  hintDiv.style.cssText='margin-bottom:10px;padding:8px 12px;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:8px;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+  const hintSpan=document.createElement('span');hintSpan.style.color='var(--chart-selected)';
+  hintSpan.textContent=t('dialogDataPreviewHeaderHint',{n:headerRowIndex+1,p:confidence});
+  const hrowSel=document.createElement('select');hrowSel.style.cssText='font-size:12px;padding:3px 6px';
+  for(let i=0;i<Math.min(25,matrix.length);i++){
+    const o=document.createElement('option');o.value=i;
+    o.textContent=`Row ${i+1}: `+(matrix[i]||[]).slice(0,4).join(' | ').substring(0,60);
+    if(i===headerRowIndex)o.selected=true;
+    hrowSel.appendChild(o);
+  }
+  hintDiv.appendChild(hintSpan);hintDiv.appendChild(hrowSel);
+  body.appendChild(hintDiv);
+  
+  // Table
+  const tableWrap=document.createElement('div');tableWrap.style.cssText='overflow:auto;max-height:55vh;border-radius:8px;border:1px solid var(--border-color)';
+  let xCol='',yCol='';
+  
+  function buildPreviewTable(hIdx){
+    tableWrap.innerHTML='';
+    const hrow=matrix[hIdx]||[];
+    const cols=hrow.map((c,i)=>c.trim()||`列${i+1}`);
+    const tbl=document.createElement('table');tbl.className='data-preview-table';
+    const thead=document.createElement('thead');const htr=document.createElement('tr');
+    cols.forEach((col,ci)=>{
+      const th=document.createElement('th');
+      let label=col;
+      if(col===xCol)label+=' [X]';
+      if(col===yCol)label+=' [Y]';
+      th.textContent=label;
+      if(col===xCol)th.className='th-x';
+      if(col===yCol)th.className='th-y';
+      th.style.cursor='context-menu';
+      th.addEventListener('contextmenu',e=>{
+        e.preventDefault();
+        const menu=document.createElement('div');menu.className='context-menu';
+        menu.style.cssText=`position:fixed;left:${e.clientX}px;top:${e.clientY}px;z-index:9999`;
+        const setX=document.createElement('div');setX.className='context-menu-item';setX.textContent=t('dialogDataPreviewSetX');
+        setX.onclick=()=>{xCol=col;menu.remove();buildPreviewTable(hIdx)};
+        const setY=document.createElement('div');setY.className='context-menu-item';setY.textContent=t('dialogDataPreviewSetY');
+        setY.onclick=()=>{yCol=col;menu.remove();buildPreviewTable(hIdx)};
+        menu.appendChild(setX);menu.appendChild(setY);
+        document.body.appendChild(menu);
+        setTimeout(()=>document.addEventListener('click',()=>menu.remove(),{once:true}),0);
+      });
+      htr.appendChild(th);
+    });
+    thead.appendChild(htr);tbl.appendChild(thead);
+    const tbody=document.createElement('tbody');
+    const dataRows=matrix.slice(hIdx+1,hIdx+51);
+    dataRows.forEach(row=>{
+      const tr=document.createElement('tr');
+      cols.forEach((_,ci)=>{
+        const td=document.createElement('td');td.className='mono';td.textContent=row[ci]??'';
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);tableWrap.appendChild(tbl);
+  }
+  buildPreviewTable(headerRowIndex);
+  hrowSel.addEventListener('change',()=>{
+    const newIdx=parseInt(hrowSel.value);
+    const hrow=matrix[newIdx]||[];
+    const cols2=hrow.map((c,i)=>c.trim()||`列${i+1}`);
+    AppState.headerRowIndex=newIdx;
+    AppState.columns=cols2;
+    AppState.rawData=[];
+    for(let i=newIdx+1;i<matrix.length;i++){
+      const row=matrix[i];if(!row||!row.length)continue;
+      const obj={};cols2.forEach((col,ci)=>{obj[col]=row[ci]??''});
+      AppState.rawData.push(obj);
+    }
+    xCol='';yCol='';
+    buildPreviewTable(newIdx);
+  });
+  body.appendChild(tableWrap);
+  
+  // Footer
+  const footer=document.createElement('div');footer.className='dialog-footer';
+  const cancelBtn=document.createElement('button');cancelBtn.className='btn-secondary';
+  cancelBtn.setAttribute('data-i18n-key','dialogDataPreviewBtnCancel');cancelBtn.textContent=t('dialogDataPreviewBtnCancel');
+  cancelBtn.onclick=()=>overlay.remove();
+  const okBtn=document.createElement('button');okBtn.className='btn-primary';
+  okBtn.setAttribute('data-i18n-key','dialogDataPreviewBtnOk');okBtn.textContent=t('dialogDataPreviewBtnOk');
+  okBtn.onclick=()=>{
+    if(!xCol||!yCol){
+      showToast(t('dialogDataPreviewConfirmNoAxis'));
+      okBtn.style.animation='shake 0.3s';setTimeout(()=>okBtn.style.animation='',300);
+      return;
+    }
+    AppState.xCol=xCol;AppState.yCol=yCol;
+    buildRawPoints();
+    overlay.remove();
+    drawScatterChart();
+    setTimeout(()=>showSemiconductorTypeDialog(),100);
+  };
+  footer.appendChild(cancelBtn);footer.appendChild(okBtn);
+  container.appendChild(tbar);container.appendChild(body);container.appendChild(footer);
+  overlay.appendChild(container);document.getElementById('dialog-layer').appendChild(overlay);
+}
+
+// ============================================================
+// CHART
+// ============================================================
+function calcAxisRange(axis){
+  const pts=AppState.rawPoints;
+  if(!pts.length)return{min:0,max:1};
+  const vals=pts.map(p=>axis==='x'?p.x:p.y);
+  const mn=Math.min(...vals),mx=Math.max(...vals);
+  const pad=Math.abs(mx-mn)*0.05||0.1;
+  return{min:mn-pad,max:mx+pad};
+}
+
+function drawScatterChart(){
+  const canvas=document.getElementById('mainChart');
+  if(AppState.chartInstance){AppState.chartInstance.destroy();AppState.chartInstance=null;}
+  AppState.isUserZoomed=false;AppState.chartZoomState=null;
+  const emptyHint=document.getElementById('chart-empty-hint');
+  if(emptyHint)emptyHint.style.display='none';
+  const rangeX=calcAxisRange('x');const rangeY=calcAxisRange('y');
+  
+  AppState.chartInstance=new Chart(canvas,{
+    type:'scatter',
+    data:{datasets:[
+      {label:t('chartRawLabel')+(AppState.xCol&&AppState.yCol?` (${AppState.xCol} vs ${AppState.yCol})`:''),
+       data:AppState.rawPoints,
+       backgroundColor:getCssVar('--chart-raw-bg'),borderColor:getCssVar('--chart-raw'),
+       borderWidth:1,pointRadius:AppState.pointSize.raw,pointHoverRadius:AppState.pointSize.raw+1.5,
+       pointStyle:'circle',hitRadius:3,order:3},
+      {label:t('chartSelectedLabel'),data:[],
+       backgroundColor:getCssVar('--chart-sel-bg'),borderColor:getCssVar('--chart-selected'),
+       borderWidth:2,pointRadius:AppState.pointSize.selected,pointHoverRadius:AppState.pointSize.selected+2,
+       pointStyle:'circle',hitRadius:8,order:2},
+      {label:t('chartHighlightLabel'),data:[],
+       backgroundColor:getCssVar('--chart-hi-bg'),borderColor:getCssVar('--chart-highlight'),
+       borderWidth:2.5,pointRadius:AppState.pointSize.highlighted,pointHoverRadius:AppState.pointSize.highlighted+2,
+       pointStyle:'circle',hitRadius:10,order:1}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:false,
+      scales:{
+        x:{min:rangeX.min,max:rangeX.max,
+          title:{display:true,text:AppState.xCol||'X',color:getCssVar('--chart-axis'),font:{size:13,weight:'600'}},
+          ticks:{color:getCssVar('--chart-axis'),maxTicksLimit:8,minTicksLimit:6,maxRotation:0,
+            callback:(v)=>formatValue(v)},
+          grid:{color:getCssVar('--chart-grid')}},
+        y:{min:rangeY.min,max:rangeY.max,
+          title:{display:true,text:AppState.yCol||'Y',color:getCssVar('--chart-axis'),font:{size:13,weight:'600'}},
+          ticks:{color:getCssVar('--chart-axis'),maxTicksLimit:8,minTicksLimit:6,maxRotation:0,
+            callback:(v)=>formatValue(v)},
+          grid:{color:getCssVar('--chart-grid')}}
+      },
+      plugins:{
+        legend:{labels:{color:getCssVar('--text-primary'),font:{size:12},boxWidth:10,padding:10}},
+        tooltip:{mode:'nearest',intersect:true,backgroundColor:getCssVar('--bg-card'),
+          titleColor:getCssVar('--text-primary'),bodyColor:getCssVar('--text-secondary'),
+          borderColor:getCssVar('--accent-primary'),borderWidth:1,cornerRadius:8,
+          callbacks:{
+            label:(ctx)=>{
+              const ds=ctx.datasetIndex;const pt=ctx.raw;
+              if(ds===0)return `(${formatValue(pt.x)}, ${formatValue(pt.y)})`;
+              const sp=AppState.selectedPoints.find(p=>p.x===pt.x&&p.y===pt.y);
+              if(!sp)return `(${formatValue(pt.x)}, ${formatValue(pt.y)})`;
+              const lines=[`${t('colDarkTime')}: ${formatValue(sp.x)}`,`${t('colDarkPotential')}: ${formatValue(sp.y)}`,
+                `${t('colLightPotential')}: ${formatValue(sp.lightY)}`,`${t('colDelta')}: ${formatValue(sp.delta)}`];
+              if(sp.group!==null){const c=AppState.concentrationList.find(cc=>cc.groupId===sp.group);
+                lines.push(`${t('colGroup')}: ${t('groupN',{n:sp.group})}${c?` [${c.displayValue}${c.displayUnit}]`:''}`);
+              }
+              return lines;
+            }
+          }
+        },
+        decimation:{enabled:true,algorithm:'lttb',samples:1000,threshold:1000},
+        zoom:{
+          zoom:{wheel:{enabled:true,speed:0.1},pinch:{enabled:true},mode:'xy',
+            onZoomComplete:({chart})=>{
+              AppState.chartZoomState={xMin:chart.scales.x.min,xMax:chart.scales.x.max,yMin:chart.scales.y.min,yMax:chart.scales.y.max};
+              AppState.isUserZoomed=true;
+            }},
+          pan:{enabled:true,mode:'xy',
+            onPanComplete:({chart})=>{
+              AppState.chartZoomState={xMin:chart.scales.x.min,xMax:chart.scales.x.max,yMin:chart.scales.y.min,yMax:chart.scales.y.max};
+              AppState.isUserZoomed=true;
+            }}
+        }
+      },
+      onClick:(e,els)=>handleChartClick(e,els)
+    }
+  });
+}
+
+function renderSelectedPointsOnChart(){
+  if(!AppState.chartInstance)return;
+  const chart=AppState.chartInstance;
+  chart.data.datasets[1].data=AppState.selectedPoints.filter(p=>!p.highlighted).map(p=>({x:p.x,y:p.y,pointId:p.id}));
+  chart.data.datasets[2].data=AppState.selectedPoints.filter(p=>p.highlighted).map(p=>({x:p.x,y:p.y,pointId:p.id}));
+  if(!AppState.isUserZoomed&&AppState.selectedPoints.length>0){
+    const allX=AppState.selectedPoints.map(p=>p.x);
+    const allY=AppState.selectedPoints.map(p=>p.y);
+    const rx=calcAxisRange('x');const ry=calcAxisRange('y');
+    chart.options.scales.x.min=Math.min(rx.min,Math.min(...allX)-Math.abs(rx.min)*0.05);
+    chart.options.scales.x.max=Math.max(rx.max,Math.max(...allX)+Math.abs(rx.max)*0.05);
+    chart.options.scales.y.min=Math.min(ry.min,Math.min(...allY)-Math.abs(ry.min)*0.05);
+    chart.options.scales.y.max=Math.max(ry.max,Math.max(...allY)+Math.abs(ry.max)*0.05);
+  }
+  chart.update('none');
+  if(AppState.isUserZoomed&&AppState.chartZoomState){
+    const zs=AppState.chartZoomState;
+    const postXMin=chart.scales.x.min;
+    if(Math.abs(postXMin-zs.xMin)>1e-10){
+      chart.options.scales.x.min=zs.xMin;chart.options.scales.x.max=zs.xMax;
+      chart.options.scales.y.min=zs.yMin;chart.options.scales.y.max=zs.yMax;
+      chart.update('none');
+    }
+  }
+}
+
+function handleChartClick(event,activeElements){
+  if(!activeElements||activeElements.length===0){
+    AppState.selectedPoints.forEach(p=>{p.highlighted=false;p.moving=false});
+    syncAll();return;
+  }
+  let target=null;
+  for(const el of activeElements){if(el.datasetIndex===2||el.datasetIndex===1){target=el;break;}}
+  if(!target)return;
+  const pt=AppState.chartInstance.data.datasets[target.datasetIndex].data[target.index];
+  const sp=AppState.selectedPoints.find(p=>p.x===pt.x&&p.y===pt.y);
+  if(!sp)return;
+  if(!sp.highlighted){
+    AppState.selectedPoints.forEach(p=>{p.highlighted=false;p.moving=false});
+    sp.highlighted=true;sp.moving=true;
+    showToast(t('toastClickToMove'));
+  } else {
+    sp.highlighted=false;sp.moving=false;
+  }
+  syncAll();
+}
+
+// ============================================================
+// SEMICONDUCTOR TYPE DIALOG
+// ============================================================
+function showSemiconductorTypeDialog(){
+  const overlay=document.createElement('div');overlay.className='dialog-overlay';
+  const container=document.createElement('div');container.className='dialog-container';
+  container.style.width='360px';
+  const tbar=document.createElement('div');tbar.className='dialog-title-bar';
+  const title=document.createElement('h3');title.textContent=t('dialogSemiTitle');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-icon';closeBtn.textContent='×';
+  closeBtn.onclick=()=>overlay.remove();
+  tbar.appendChild(title);tbar.appendChild(closeBtn);
+  const body=document.createElement('div');body.className='dialog-body';
+  const desc=document.createElement('p');desc.style.cssText='font-size:13px;color:var(--text-secondary);margin-bottom:12px';
+  desc.textContent=t('dialogSemiDesc');body.appendChild(desc);
+  ['n','p'].forEach(type=>{
+    const card=document.createElement('div');card.className='semi-card';
+    if(AppState.semiconductorType===type)card.classList.add('selected');
+    const ct=document.createElement('div');ct.className='semi-card-title';
+    ct.textContent=t(`dialogSemi${type.toUpperCase()}`);
+    const cd=document.createElement('div');cd.className='semi-card-desc';
+    cd.textContent=t(`dialogSemi${type.toUpperCase()}Desc`);
+    card.appendChild(ct);card.appendChild(cd);
+    card.onclick=()=>{
+      AppState.semiconductorType=type;
+      const npBtn=document.getElementById('btn-np');
+      if(npBtn)npBtn.textContent=type==='n'?t('btnNPn'):t('btnNPp');
+      autoSelectPoints();
+      overlay.remove();
+    };
+    body.appendChild(card);
+  });
+  container.appendChild(tbar);container.appendChild(body);
+  overlay.appendChild(container);document.getElementById('dialog-layer').appendChild(overlay);
+}
+
+// ============================================================
+// BASELINE & JUMP DETECTION
+// ============================================================
+function analyzeBaseline(){
+  const pts=AppState.rawPoints;const N=pts.length;
+  if(N<10)return;
+  const diffs=[];for(let i=0;i<N-1;i++)diffs.push(pts[i+1].y-pts[i].y);
+  const absDiffs=diffs.map(Math.abs);
+  const sortedAbs=absDiffs.slice().sort((a,b)=>a-b);
+  const medianAbsDiff=sortedAbs[Math.floor(sortedAbs.length/2)];
+  const robustStd=1.4826*medianAbsDiff;
+  const coarseThreshold=robustStd*10;
+  const quietWindowSize=5;const quietDiffs=[];
+  for(let i=0;i<=diffs.length-quietWindowSize;i++){
+    const window=absDiffs.slice(i,i+quietWindowSize);
+    if(window.every(d=>d<coarseThreshold)){
+      if(i===0||absDiffs[i-1]>=coarseThreshold){window.forEach(d=>quietDiffs.push(d));}
+    }
+  }
+  const effectiveDiffs=quietDiffs.length>=20?quietDiffs:absDiffs;
+  const effSorted=effectiveDiffs.slice().sort((a,b)=>a-b);
+  const effMedian=effSorted[Math.floor(effSorted.length/2)];
+  const effMAD=median(effectiveDiffs.map(d=>Math.abs(d-effMedian)));
+  const quietStd=Math.max(1.4826*effMAD,robustStd*0.1);
+  const k=AppState.thresholdOptions[AppState.thresholdLevel].k;
+  const jumpThreshold=quietStd*k;
+  AppState.baselineStats.robustStd=robustStd;
+  AppState.baselineStats.quietStd=quietStd;
+  AppState.baselineStats.jumpThreshold=jumpThreshold;
+  AppState.baselineStats.diffs=diffs;
+}
+
+function detectJumps(){
+  analyzeBaseline();
+  const pts=AppState.rawPoints;const diffs=AppState.baselineStats.diffs;
+  const threshold=AppState.baselineStats.jumpThreshold;const semiType=AppState.semiconductorType;
+  if(!diffs||!diffs.length||!semiType)return[];
+  const candidates_A=[];
+  for(let i=0;i<diffs.length;i++){
+    const sign=semiType==='n'?diffs[i]:-diffs[i];
+    if(sign>threshold)candidates_A.push({idx:i,magnitude:Math.abs(diffs[i]),confidence:Math.abs(diffs[i])/threshold,method:'A'});
+  }
+  const candidates_B=[];
+  for(let i=0;i<diffs.length-1;i++){
+    const cumChange=diffs[i]+diffs[i+1];
+    const step1OK=semiType==='n'?diffs[i]>0:diffs[i]<0;
+    const step2OK=semiType==='n'?diffs[i+1]>0:diffs[i+1]<0;
+    const cumSign=semiType==='n'?cumChange:-cumChange;
+    if(step1OK&&step2OK&&cumSign>threshold*1.5){
+      const alreadyDetected=candidates_A.some(c=>c.idx===i||c.idx===i+1);
+      if(!alreadyDetected)candidates_B.push({idx:i,magnitude:Math.abs(cumChange),confidence:Math.abs(cumChange)/threshold,method:'B'});
+    }
+  }
+  const allCandidates=[...candidates_A,...candidates_B].sort((a,b)=>a.idx-b.idx);
+  const samplingInterval=pts.length>1?(pts[pts.length-1].x-pts[0].x)/(pts.length-1):0.025;
+  const minGapSamples=Math.max(10,Math.floor(3.0/samplingInterval));
+  const filtered=[];let lastIdx=-Infinity;
+  for(const c of allCandidates){
+    if(c.idx-lastIdx>=minGapSamples){filtered.push(c);lastIdx=c.idx;}
+    else{const last=filtered[filtered.length-1];if(c.magnitude>last.magnitude){filtered[filtered.length-1]=c;lastIdx=c.idx;}}
+  }
+  const validated=filtered.filter(c=>{
+    const postCount=Math.min(3,pts.length-c.idx-2);if(postCount<1)return true;
+    const baseY=pts[c.idx].y;let sustainedCount=0;
+    for(let k=1;k<=postCount;k++){
+      const checkIdx=c.idx+1+k;if(checkIdx>=pts.length)break;
+      if(semiType==='n'&&pts[checkIdx].y>baseY)sustainedCount++;
+      if(semiType==='p'&&pts[checkIdx].y<baseY)sustainedCount++;
+    }
+    return sustainedCount>=1;
+  });
+  AppState.baselineStats.detectedJumps=validated;
+  return validated;
+}
+
+function autoSelectPoints(){
+  if(AppState.rawPoints.length===0)return;
+  if(!AppState.semiconductorType){showToast(t('toastSemiRequired'));showSemiconductorTypeDialog();return;}
+  if(AppState.selectedPoints.length>0){AppState.undoStack.push(deepClone(AppState.selectedPoints));if(AppState.undoStack.length>50)AppState.undoStack.shift();}
+  const jumps=detectJumps();
+  AppState.selectedPoints=[];
+  for(const jump of jumps){
+    const darkPt=AppState.rawPoints[jump.idx];
+    const light=computeLightPoint(darkPt.x,darkPt.y);
+    if(AppState.semiconductorType==='n'&&light.delta<=0)continue;
+    if(AppState.semiconductorType==='p'&&light.delta>=0)continue;
+    AppState.selectedPoints.push({id:generateUUID(),x:darkPt.x,y:darkPt.y,lightX:light.lightX,lightY:light.lightY,delta:light.delta,group:null,highlighted:false,moving:false,confidence:jump.confidence,autoSelected:true});
+  }
+  const n=AppState.selectedPoints.length;
+  showToast(n>0?t('toastAutoSelectDone',{n}):t('toastAutoSelectNone'));
+  syncAll();
+}
+
+// ============================================================
+// LIGHT POINT COMPUTATION
+// ============================================================
+function computeLightPoint(darkX,darkY){
+  if(AppState.rawPoints.length===0)return{lightX:NaN,lightY:NaN,delta:NaN};
+  const targetX=darkX+AppState.lightTime;
+  const nearest=findNearestPoint(targetX);
+  if(!nearest)return{lightX:NaN,lightY:NaN,delta:NaN};
+  const lightX=nearest.x,lightY=nearest.y;
+  const delta=lightY-darkY;
+  const devRatio=Math.abs((lightX-darkX)-AppState.lightTime)/Math.max(AppState.lightTime,0.001);
+  if(devRatio>0.5)AppState.hasTimingWarning=true;
+  return{lightX,lightY,delta};
+}
+
+// ============================================================
+// STATUS BAR
+// ============================================================
+function updateStatusBar(){
+  const n=AppState.selectedPoints.length;
+  document.getElementById('status-points').textContent=t('statusPoints',{n});
+}
+
+// ============================================================
+// TOOLBAR HANDLERS
+// ============================================================
+function handleMoveLeft(){
+  const sp=AppState.selectedPoints.find(p=>p.moving);
+  if(!sp){showToast(t('toastNoMoving'));return;}
+  const nearest=findNearestPoint(sp.x);if(!nearest)return;
+  const newIdx=Math.max(0,nearest.index-1);
+  const newPt=AppState.rawPoints[newIdx];
+  sp.x=newPt.x;sp.y=newPt.y;syncAll();
+}
+function handleMoveRight(){
+  const sp=AppState.selectedPoints.find(p=>p.moving);
+  if(!sp){showToast(t('toastNoMoving'));return;}
+  const nearest=findNearestPoint(sp.x);if(!nearest)return;
+  const newIdx=Math.min(AppState.rawPoints.length-1,nearest.index+1);
+  const newPt=AppState.rawPoints[newIdx];
+  sp.x=newPt.x;sp.y=newPt.y;syncAll();
+}
+function handleConfirm(){
+  const sp=AppState.selectedPoints.find(p=>p.moving);
+  if(sp){
+    const nearest=findNearestPoint(sp.x);
+    if(nearest){
+      AppState.undoStack.push(deepClone(AppState.selectedPoints));
+      if(AppState.undoStack.length>50)AppState.undoStack.shift();
+      AppState.redoStack=[];
+      sp.x=nearest.x;sp.y=nearest.y;
+      const light=computeLightPoint(sp.x,sp.y);
+      sp.lightX=light.lightX;sp.lightY=light.lightY;sp.delta=light.delta;
+      sp.highlighted=false;sp.moving=false;
+      showToast(t('toastMoveConfirmed'));syncAll();
+    }
+  } else {
+    getTopDialog()?.querySelector('.btn-primary')?.click();
+  }
+}
+function handleUndo(){
+  if(!AppState.undoStack.length){showToast(t('toastNothingToUndo'));return;}
+  AppState.redoStack.push(deepClone(AppState.selectedPoints));
+  AppState.selectedPoints=AppState.undoStack.pop();
+  syncAll();showToast(t('toastUndone'));
+}
+function handleRedo(){
+  if(!AppState.redoStack.length){showToast(t('toastNothingToRedo'));return;}
+  AppState.undoStack.push(deepClone(AppState.selectedPoints));
+  AppState.selectedPoints=AppState.redoStack.pop();
+  syncAll();showToast(t('toastRedone'));
+}
+function handlePointSizeChange(type,rawValue){
+  const v=parseFloat(rawValue);if(isNaN(v))return;
+  if(type==='raw'){AppState.pointSize.raw=clamp(v,0.5,5.0);}
+  else{AppState.pointSize.selected=clamp(v,2.0,12.0);AppState.pointSize.highlighted=AppState.pointSize.selected*1.4;}
+  if(AppState.chartInstance){
+    const ds=AppState.chartInstance.data.datasets;
+    ds[0].pointRadius=AppState.pointSize.raw;ds[0].pointHoverRadius=AppState.pointSize.raw+1.5;
+    ds[1].pointRadius=AppState.pointSize.selected;ds[1].pointHoverRadius=AppState.pointSize.selected+2;
+    ds[2].pointRadius=AppState.pointSize.highlighted;ds[2].pointHoverRadius=AppState.pointSize.highlighted+2;
+    AppState.chartInstance.update('none');
+  }
+  localStorage.setItem('pointSize',JSON.stringify(AppState.pointSize));
+  showToast(t('toastPointSizeUpdated'));
+}
+
+// ============================================================
+// LIGHT TIME DIALOG
+// ============================================================
+function showLightTimeDialog(){
+  const overlay=document.createElement('div');overlay.className='dialog-overlay';
+  const container=document.createElement('div');container.className='dialog-container';
+  container.id='light-time-dialog';container.style.width='340px';
+  const tbar=document.createElement('div');tbar.className='dialog-title-bar';
+  const title=document.createElement('h3');title.textContent=t('dialogLightTimeTitle');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-icon';closeBtn.textContent='×';
+  closeBtn.onclick=()=>overlay.remove();
+  tbar.appendChild(title);tbar.appendChild(closeBtn);
+  const body=document.createElement('div');body.className='dialog-body';
+  const desc=document.createElement('p');desc.style.cssText='font-size:12px;color:var(--text-muted);margin-bottom:12px';
+  desc.textContent=t('dialogLightTimeDesc');body.appendChild(desc);
+  
+  const row1=document.createElement('div');row1.style.cssText='display:flex;align-items:center;gap:8px;margin-bottom:10px';
+  const label1=document.createElement('label');label1.style.cssText='font-size:13px;color:var(--text-secondary);white-space:nowrap';
+  label1.textContent=t('dialogLightTimeLabelInput');
+  const numInput=document.createElement('input');numInput.type='number';numInput.min='0.1';numInput.max='10';numInput.step='0.1';
+  numInput.value=AppState.lightTime.toFixed(1);numInput.style.width='80px';
+  const upBtn=document.createElement('button');upBtn.className='btn-small';upBtn.textContent='▲';
+  const dnBtn=document.createElement('button');dnBtn.className='btn-small';dnBtn.textContent='▼';
+  const unitLabel=document.createElement('span');unitLabel.style.cssText='font-size:12px;color:var(--text-muted)';
+  unitLabel.textContent=t('dialogLightTimeUnit');
+  row1.appendChild(label1);row1.appendChild(numInput);row1.appendChild(upBtn);row1.appendChild(dnBtn);row1.appendChild(unitLabel);
+  
+  const row2=document.createElement('div');row2.style.cssText='display:flex;align-items:center;gap:8px;margin-bottom:10px';
+  const label2=document.createElement('label');label2.style.cssText='font-size:13px;color:var(--text-secondary);white-space:nowrap';
+  label2.textContent=t('dialogLightTimeLabelQuickSelect');
+  const timeSelect=document.createElement('select');timeSelect.id='light-time-select';timeSelect.style.cssText='font-size:12px;flex:1';
+  for(let v=0.1;v<=10.001;v=Math.round((v+0.1)*10)/10){
+    const o=document.createElement('option');o.value=v.toFixed(1);
+    o.textContent=v.toFixed(1)+' '+t('dialogLightTimeUnit');timeSelect.appendChild(o);
+  }
+  timeSelect.value=AppState.lightTime.toFixed(1);
+  row2.appendChild(label2);row2.appendChild(timeSelect);
+  
+  let isUpdating=false;
+  numInput.addEventListener('input',()=>{if(isUpdating)return;isUpdating=true;timeSelect.value=parseFloat(numInput.value).toFixed(1);isUpdating=false;});
+  timeSelect.addEventListener('change',()=>{if(isUpdating)return;isUpdating=true;numInput.value=timeSelect.value;isUpdating=false;});
+  upBtn.onclick=()=>{const v=Math.min(10,Math.round((parseFloat(numInput.value)+0.1)*10)/10);numInput.value=v.toFixed(1);timeSelect.value=v.toFixed(1);};
+  dnBtn.onclick=()=>{const v=Math.max(0.1,Math.round((parseFloat(numInput.value)-0.1)*10)/10);numInput.value=v.toFixed(1);timeSelect.value=v.toFixed(1);};
+  
+  body.appendChild(row1);body.appendChild(row2);
+  const footer=document.createElement('div');footer.className='dialog-footer';
+  const cancelBtn=document.createElement('button');cancelBtn.className='btn-secondary';cancelBtn.textContent=t('dialogLightTimeBtnCancel');
+  cancelBtn.onclick=()=>overlay.remove();
+  const okBtn=document.createElement('button');okBtn.className='btn-primary';okBtn.textContent=t('dialogLightTimeBtnOk');
+  okBtn.onclick=()=>{
+    const v=parseFloat(numInput.value);if(isNaN(v)||v<=0)return;
+    AppState.lightTime=Math.round(v*10)/10;
+    AppState.selectedPoints.forEach(sp=>{const light=computeLightPoint(sp.x,sp.y);sp.lightX=light.lightX;sp.lightY=light.lightY;sp.delta=light.delta;});
+    document.getElementById('btn-light-time').textContent=t('btnLightTime')+': '+AppState.lightTime.toFixed(1)+'s';
+    syncAll();overlay.remove();
+  };
+  footer.appendChild(cancelBtn);footer.appendChild(okBtn);
+  container.appendChild(tbar);container.appendChild(body);container.appendChild(footer);
+  overlay.appendChild(container);document.getElementById('dialog-layer').appendChild(overlay);
+}
+
+// ============================================================
+// ADD POINT DIALOG
+// ============================================================
+function createAddRow(){
+  const rowDiv=document.createElement('div');rowDiv.className='add-point-row';rowDiv.dataset.rowId=generateUUID();
+  const input=document.createElement('input');input.type='number';input.step='any';
+  input.placeholder=t('dialogAddPlaceholder');input.setAttribute('data-i18n-placeholder','dialogAddPlaceholder');
+  input.className='add-x-input mono';input.dataset.role='x-input';
+  const preview=document.createElement('span');preview.className='add-preview-text';preview.dataset.role='preview';
+  const removeBtn=document.createElement('button');removeBtn.textContent='×';removeBtn.className='btn-icon';
+  removeBtn.addEventListener('click',()=>rowDiv.remove());
+  let previewTimer=null;
+  input.addEventListener('input',()=>{
+    clearTimeout(previewTimer);previewTimer=setTimeout(()=>{
+      const v=parseFloat(input.value);if(isNaN(v)){preview.textContent='';return;}
+      const nearest=findNearestPoint(v);
+      if(nearest){preview.textContent=t('dialogAddMatchPreview',{x:formatValue(nearest.x),y:formatValue(nearest.y)});preview.style.color='var(--accent-secondary)';}
+    },200);
+  });
+  rowDiv.appendChild(input);rowDiv.appendChild(preview);rowDiv.appendChild(removeBtn);
+  return rowDiv;
+}
+
+function showAddPointDialog(){
+  if(AppState.rawPoints.length===0){showToast(t('toastNoRawData'));return;}
+  const overlay=document.createElement('div');overlay.className='dialog-overlay';
+  const container=document.createElement('div');container.className='dialog-container';
+  container.id='add-point-dialog';container.style.width='440px';
+  const tbar=document.createElement('div');tbar.className='dialog-title-bar';
+  const title=document.createElement('h3');title.textContent=t('dialogAddTitle');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-icon';closeBtn.textContent='×';
+  closeBtn.onclick=()=>overlay.remove();
+  tbar.appendChild(title);tbar.appendChild(closeBtn);
+  const body=document.createElement('div');body.className='dialog-body';
+  const desc=document.createElement('p');desc.style.cssText='font-size:12px;color:var(--text-muted);margin-bottom:10px';
+  desc.textContent=t('dialogAddDesc');body.appendChild(desc);
+  const container2=document.createElement('div');container2.id='add-rows-container';
+  container2.appendChild(createAddRow());body.appendChild(container2);
+  const btnRow=document.createElement('div');btnRow.style.cssText='display:flex;gap:8px;margin-top:8px';
+  const plusBtn=document.createElement('button');plusBtn.className='btn-secondary';plusBtn.textContent=t('dialogAddBtnPlus');
+  plusBtn.onclick=()=>container2.appendChild(createAddRow());
+  const minusBtn=document.createElement('button');minusBtn.className='btn-secondary';minusBtn.textContent=t('dialogAddBtnMinus');
+  minusBtn.onclick=()=>{const rows=container2.querySelectorAll('.add-point-row');if(rows.length>1)rows[rows.length-1].remove();};
+  btnRow.appendChild(plusBtn);btnRow.appendChild(minusBtn);body.appendChild(btnRow);
+  const footer=document.createElement('div');footer.className='dialog-footer';
+  const cancelBtn=document.createElement('button');cancelBtn.className='btn-secondary';cancelBtn.textContent=t('dialogAddBtnCancel');
+  cancelBtn.onclick=()=>overlay.remove();
+  const okBtn=document.createElement('button');okBtn.className='btn-primary';okBtn.textContent=t('dialogAddBtnOk');
+  okBtn.onclick=()=>{
+    const allRows=container2.querySelectorAll('.add-point-row');
+    let addedCount=0;let firstBatch=true;
+    allRows.forEach(row=>{
+      const input=row.querySelector('[data-role="x-input"]');
+      const rawVal=input.value.trim();if(!rawVal)return;
+      const xVal=parseFloat(rawVal);if(isNaN(xVal))return;
+      const nearest=findNearestPoint(xVal);if(!nearest)return;
+      const isDuplicate=AppState.selectedPoints.some(p=>Math.abs(p.x-nearest.x)<1e-9);
+      if(isDuplicate){showToast('⚠ 已存在: ('+formatValue(nearest.x)+', '+formatValue(nearest.y)+')');return;}
+      const lightData=computeLightPoint(nearest.x,nearest.y);
+      if(firstBatch){AppState.undoStack.push(deepClone(AppState.selectedPoints));if(AppState.undoStack.length>50)AppState.undoStack.shift();AppState.redoStack=[];firstBatch=false;}
+      AppState.selectedPoints.push({id:generateUUID(),x:nearest.x,y:nearest.y,lightX:lightData.lightX,lightY:lightData.lightY,delta:lightData.delta,group:null,highlighted:false,moving:false,confidence:99,autoSelected:false});
+      addedCount++;
+    });
+    overlay.remove();
+    if(addedCount>0){syncAll();showToast(t('toastAddedN',{n:addedCount}));}
+  };
+  footer.appendChild(cancelBtn);footer.appendChild(okBtn);
+  container.appendChild(tbar);container.appendChild(body);container.appendChild(footer);
+  overlay.appendChild(container);document.getElementById('dialog-layer').appendChild(overlay);
+}
+
+// ============================================================
+// DELETE DIALOG
+// ============================================================
+function showDeleteDialog(){
+  if(AppState.rawPoints.length===0){showToast(t('toastNoRawData'));return;}
+  const overlay=document.createElement('div');overlay.className='dialog-overlay';
+  const container=document.createElement('div');container.className='dialog-container';
+  container.id='delete-point-dialog';container.style.width='460px';
+  const tbar=document.createElement('div');tbar.className='dialog-title-bar';
+  const title=document.createElement('h3');title.textContent=t('dialogDeleteTitle');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-icon';closeBtn.textContent='×';
+  closeBtn.onclick=()=>{AppState.selectedPoints.forEach(p=>{p.highlighted=false;});syncAll();overlay.remove();};
+  tbar.appendChild(title);tbar.appendChild(closeBtn);
+  const body=document.createElement('div');body.className='dialog-body';
+  const desc=document.createElement('p');desc.style.cssText='font-size:12px;color:var(--text-muted);margin-bottom:10px';
+  desc.textContent=t('dialogDeleteDesc');body.appendChild(desc);
+  const hlDiv=document.createElement('div');hlDiv.style.cssText='background:var(--bg-secondary);border-radius:6px;padding:8px;margin-bottom:10px;font-size:12px;min-height:32px';
+  function refreshHlDiv(){
+    const hlPts=AppState.selectedPoints.filter(p=>p.highlighted);
+    hlDiv.innerHTML='<span style="color:var(--text-muted)">'+t('dialogDeleteHighlightList')+'</span> ';
+    if(!hlPts.length){const s=document.createElement('span');s.style.color='var(--text-muted)';s.textContent=t('dialogDeleteNoneHighlighted');hlDiv.appendChild(s);}
+    else hlPts.forEach(p=>{const s=document.createElement('span');s.style.cssText='color:var(--accent-secondary);margin-right:8px';s.textContent='('+formatValue(p.x)+', '+formatValue(p.y)+')';hlDiv.appendChild(s);});
+  }
+  refreshHlDiv();body.appendChild(hlDiv);
+  const inputContainer=document.createElement('div');
+  const inputRow=createAddRow();inputContainer.appendChild(inputRow);
+  const rowInput=inputRow.querySelector('[data-role="x-input"]');
+  rowInput.placeholder=t('dialogDeleteDesc');
+  let delTimer=null;
+  rowInput.addEventListener('input',()=>{
+    clearTimeout(delTimer);delTimer=setTimeout(()=>{
+      const v=parseFloat(rowInput.value);if(isNaN(v))return;
+      const nearest=AppState.selectedPoints.reduce((best,sp)=>{
+        const d=Math.abs(sp.x-v);return(!best||d<best.dist)?{sp,dist:d}:best;
+      },null);
+      if(nearest){
+        AppState.selectedPoints.forEach(p=>{p.highlighted=false;});
+        nearest.sp.highlighted=true;renderSelectedPointsOnChart();refreshHlDiv();
+      }
+    },200);
+  });
+  body.appendChild(inputContainer);
+  const footer=document.createElement('div');footer.className='dialog-footer';
+  const cancelBtn=document.createElement('button');cancelBtn.className='btn-secondary';cancelBtn.textContent=t('dialogDeleteBtnCancel');
+  cancelBtn.onclick=()=>{AppState.selectedPoints.forEach(p=>{p.highlighted=false;});syncAll();overlay.remove();};
+  const okBtn=document.createElement('button');okBtn.className='btn-primary';okBtn.textContent=t('dialogDeleteBtnConfirm');
+  okBtn.onclick=()=>{
+    const hlPts=AppState.selectedPoints.filter(p=>p.highlighted);
+    if(!hlPts.length){overlay.remove();return;}
+    AppState.undoStack.push(deepClone(AppState.selectedPoints));if(AppState.undoStack.length>50)AppState.undoStack.shift();AppState.redoStack=[];
+    AppState.selectedPoints=AppState.selectedPoints.filter(p=>!p.highlighted);
+    overlay.remove();syncAll();showToast(t('toastDeleteConfirm',{n:hlPts.length}));
+  };
+  footer.appendChild(cancelBtn);footer.appendChild(okBtn);
+  container.appendChild(tbar);container.appendChild(body);container.appendChild(footer);
+  overlay.appendChild(container);document.getElementById('dialog-layer').appendChild(overlay);
+}
+
+// ============================================================
+// TABLE
+// ============================================================
+function buildTableHeaders(){
+  const tr=document.getElementById('table-header-row');if(!tr)return;
+  tr.innerHTML='';
+  const cols=[
+    {key:'colIndex',suffix:''},
+    {key:'colDarkTime',suffix:AppState.xCol?` (${AppState.xCol})`:''},
+    {key:'colDarkPotential',suffix:AppState.yCol?` (${AppState.yCol})`:''},
+    {key:'colLightTime',suffix:''},
+    {key:'colLightPotential',suffix:''},
+    {key:'colDelta',suffix:''},
+    {key:'colGroup',suffix:''},
+    {key:'colConfidence',suffix:''}
+  ];
+  const sortCols=['','x','y','','lightY','delta','group','confidence'];
+  cols.forEach((col,ci)=>{
+    const th=document.createElement('th');
+    th.setAttribute('data-i18n-key',col.key);
+    th.setAttribute('data-i18n-suffix',col.suffix);
+    th.textContent=t(col.key)+col.suffix;
+    if(AppState.selectedPointsSort.col===sortCols[ci]){
+      th.textContent+=(AppState.selectedPointsSort.dir==='asc'?' ↑':' ↓');
+    }
+    if(sortCols[ci]){
+      th.addEventListener('contextmenu',e=>{
+        e.preventDefault();
+        const menu=document.createElement('div');menu.className='context-menu';
+        menu.style.cssText=`position:fixed;left:${e.clientX}px;top:${e.clientY}px;z-index:9999`;
+        const ascItem=document.createElement('div');ascItem.className='context-menu-item';ascItem.textContent=t('sortAsc');
+        ascItem.onclick=()=>{AppState.selectedPointsSort={col:sortCols[ci],dir:'asc'};menu.remove();buildTableHeaders();renderSelectedPointsTable();};
+        const descItem=document.createElement('div');descItem.className='context-menu-item';descItem.textContent=t('sortDesc');
+        descItem.onclick=()=>{AppState.selectedPointsSort={col:sortCols[ci],dir:'desc'};menu.remove();buildTableHeaders();renderSelectedPointsTable();};
+        menu.appendChild(ascItem);menu.appendChild(descItem);
+        document.body.appendChild(menu);
+        setTimeout(()=>document.addEventListener('click',()=>menu.remove(),{once:true}),0);
+      });
+    }
+    tr.appendChild(th);
+  });
+}
+
+function getSortedSelectedPoints(){
+  const{col,dir}=AppState.selectedPointsSort;
+  if(!col)return AppState.selectedPoints;
+  return[...AppState.selectedPoints].sort((a,b)=>{const av=a[col]??-Infinity;const bv=b[col]??-Infinity;return dir==='asc'?av-bv:bv-av;});
+}
+
+function createTd(text,align,isMono){
+  const td=document.createElement('td');
+  td.textContent=text;td.style.textAlign=align;
+  if(isMono)td.classList.add('mono');
+  return td;
+}
+
+function createGroupSelectTd(point){
+  const td=document.createElement('td');td.style.cssText='text-align:center;padding:2px 4px';
+  const select=document.createElement('select');select.className='group-select';
+  const optNone=document.createElement('option');optNone.value='';
+  optNone.textContent=t('groupUnassigned');optNone.setAttribute('data-i18n-key','groupUnassigned');
+  select.appendChild(optNone);
+  AppState.concentrationList.forEach(conc=>{
+    const opt=document.createElement('option');opt.value=conc.groupId;
+    opt.textContent=t('groupN',{n:conc.groupId})+` [${conc.displayValue}${conc.displayUnit}]`;
+    select.appendChild(opt);
+  });
+  select.value=point.group!==null?String(point.group):'';
+  select.addEventListener('change',e=>{
+    e.stopPropagation();
+    const sp=AppState.selectedPoints.find(p=>p.id===point.id);if(!sp)return;
+    sp.group=e.target.value===''?null:Number(e.target.value);
+    flashHighlightPoint(sp.id);syncAll();
+  });
+  td.appendChild(select);return td;
+}
+
+function flashHighlightPoint(pointId){
+  if(AppState.highlightTimer){clearTimeout(AppState.highlightTimer);AppState.selectedPoints.forEach(p=>{p.highlighted=false;});}
+  const sp=AppState.selectedPoints.find(p=>p.id===pointId);if(!sp)return;
+  sp.highlighted=true;renderSelectedPointsOnChart();
+  const tr=document.querySelector(`tr[data-point-id="${pointId}"]`);
+  if(tr){tr.classList.add('table-row-linked-highlight');tr.scrollIntoView({block:'nearest',behavior:'smooth'});}
+  AppState.highlightTimer=setTimeout(()=>{
+    sp.highlighted=false;AppState.highlightTimer=null;renderSelectedPointsOnChart();
+    const tr2=document.querySelector(`tr[data-point-id="${pointId}"]`);
+    if(tr2)tr2.classList.remove('table-row-linked-highlight');
+  },1500);
+}
+
+function handleTableRowClick(pointId){
+  const sp=AppState.selectedPoints.find(p=>p.id===pointId);if(!sp)return;
+  if(!sp.highlighted){AppState.selectedPoints.forEach(p=>{p.highlighted=false;p.moving=false;});sp.highlighted=true;sp.moving=false;}
+  else{sp.highlighted=false;}
+  syncAll();
+  if(sp.highlighted&&AppState.chartInstance){
+    const xs=AppState.chartInstance.scales.x;const ys=AppState.chartInstance.scales.y;
+    if(sp.x<xs.min||sp.x>xs.max||sp.y<ys.min||sp.y>ys.max){
+      AppState.chartInstance.resetZoom();AppState.isUserZoomed=false;AppState.chartZoomState=null;showToast(t('toastResetZoom'));
+    }
+  }
+}
+
+function showTableRowContextMenu(e,pointId){
+  const existing=document.querySelector('.context-menu');if(existing)existing.remove();
+  const menu=document.createElement('div');menu.className='context-menu';
+  menu.style.cssText=`position:fixed;left:${Math.min(e.clientX,window.innerWidth-200)}px;top:${Math.min(e.clientY,window.innerHeight-200)}px;z-index:9999`;
+  const items=[
+    {key:'rowMenuDelete',fn:()=>{
+      const sp=AppState.selectedPoints.find(p=>p.id===pointId);if(!sp)return;
+      AppState.undoStack.push(deepClone(AppState.selectedPoints));if(AppState.undoStack.length>50)AppState.undoStack.shift();AppState.redoStack=[];
+      AppState.selectedPoints=AppState.selectedPoints.filter(p=>p.id!==pointId);
+      syncAll();showToast(t('toastDeleteConfirm',{n:1}));
+    }},
+    {key:'rowMenuEditX',fn:()=>showEditXDialog(pointId)},
+    {key:'rowMenuEditGroup',fn:()=>showEditGroupDialog(pointId)},
+    {key:'rowMenuLocate',fn:()=>handleTableRowClick(pointId)},
+    {key:'rowMenuInfo',fn:()=>showInfoDialog(pointId)}
+  ];
+  items.forEach(item=>{
+    const div=document.createElement('div');div.className='context-menu-item';div.textContent=t(item.key);
+    div.onclick=()=>{menu.remove();item.fn();};menu.appendChild(div);
+  });
+  document.body.appendChild(menu);
+  setTimeout(()=>document.addEventListener('click',()=>menu.remove(),{once:true}),0);
+}
+
+function showEditXDialog(pointId){
+  const sp=AppState.selectedPoints.find(p=>p.id===pointId);if(!sp)return;
+  const overlay=document.createElement('div');overlay.className='dialog-overlay';
+  const container=document.createElement('div');container.className='dialog-container';
+  container.id='edit-x-dialog';container.style.width='320px';
+  const tbar=document.createElement('div');tbar.className='dialog-title-bar';
+  const title=document.createElement('h3');title.textContent=t('editXDialogTitle');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-icon';closeBtn.textContent='×';
+  closeBtn.onclick=()=>overlay.remove();tbar.appendChild(title);tbar.appendChild(closeBtn);
+  const body=document.createElement('div');body.className='dialog-body';
+  const desc=document.createElement('p');desc.style.cssText='font-size:12px;color:var(--text-muted);margin-bottom:10px';desc.textContent=t('editXDialogDesc');body.appendChild(desc);
+  const label=document.createElement('label');label.style.cssText='font-size:13px;color:var(--text-secondary)';label.textContent=t('editXDialogLabel');body.appendChild(label);
+  const input=document.createElement('input');input.type='number';input.step='any';input.value=sp.x;input.style.cssText='display:block;width:100%;margin-top:6px;margin-bottom:8px';body.appendChild(input);
+  const preview=document.createElement('div');preview.style.cssText='font-size:12px;color:var(--accent-secondary);min-height:20px';body.appendChild(preview);
+  let timer=null;
+  input.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{const v=parseFloat(input.value);if(isNaN(v))return;const n=findNearestPoint(v);if(n)preview.textContent=t('editXDialogPreview',{x:formatValue(n.x),y:formatValue(n.y)});},200);});
+  const footer=document.createElement('div');footer.className='dialog-footer';
+  const cancelBtn=document.createElement('button');cancelBtn.className='btn-secondary';cancelBtn.textContent=t('editXDialogBtnCancel');cancelBtn.onclick=()=>overlay.remove();
+  const okBtn=document.createElement('button');okBtn.className='btn-primary';okBtn.textContent=t('editXDialogBtnOk');
+  okBtn.onclick=()=>{
+    const v=parseFloat(input.value);if(isNaN(v))return;
+    const nearest=findNearestPoint(v);if(!nearest)return;
+    AppState.undoStack.push(deepClone(AppState.selectedPoints));AppState.redoStack=[];
+    sp.x=nearest.x;sp.y=nearest.y;const light=computeLightPoint(sp.x,sp.y);sp.lightX=light.lightX;sp.lightY=light.lightY;sp.delta=light.delta;
+    syncAll();overlay.remove();
+  };
+  footer.appendChild(cancelBtn);footer.appendChild(okBtn);
+  container.appendChild(tbar);container.appendChild(body);container.appendChild(footer);
+  overlay.appendChild(container);document.getElementById('dialog-layer').appendChild(overlay);
+}
+
+function showEditGroupDialog(pointId){
+  const sp=AppState.selectedPoints.find(p=>p.id===pointId);if(!sp)return;
+  const overlay=document.createElement('div');overlay.className='dialog-overlay';
+  const container=document.createElement('div');container.className='dialog-container';
+  container.id='edit-group-dialog';container.style.width='280px';
+  const tbar=document.createElement('div');tbar.className='dialog-title-bar';
+  const title=document.createElement('h3');title.textContent=t('editGroupDialogTitle');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-icon';closeBtn.textContent='×';
+  closeBtn.onclick=()=>overlay.remove();tbar.appendChild(title);tbar.appendChild(closeBtn);
+  const body=document.createElement('div');body.className='dialog-body';
+  const label=document.createElement('label');label.style.cssText='font-size:13px;color:var(--text-secondary)';label.textContent=t('editGroupDialogLabel');body.appendChild(label);
+  const select=document.createElement('select');select.style.cssText='display:block;width:100%;margin-top:8px';
+  const optNone=document.createElement('option');optNone.value='';optNone.textContent=t('groupUnassigned');select.appendChild(optNone);
+  AppState.concentrationList.forEach(conc=>{const opt=document.createElement('option');opt.value=conc.groupId;opt.textContent=t('groupN',{n:conc.groupId})+` [${conc.displayValue}${conc.displayUnit}]`;select.appendChild(opt);});
+  select.value=sp.group!==null?String(sp.group):'';body.appendChild(select);
+  const footer=document.createElement('div');footer.className='dialog-footer';
+  const cancelBtn=document.createElement('button');cancelBtn.className='btn-secondary';cancelBtn.textContent=t('editGroupDialogBtnCancel');cancelBtn.onclick=()=>overlay.remove();
+  const okBtn=document.createElement('button');okBtn.className='btn-primary';okBtn.textContent=t('editGroupDialogBtnOk');
+  okBtn.onclick=()=>{sp.group=select.value===''?null:Number(select.value);flashHighlightPoint(sp.id);syncAll();overlay.remove();};
+  footer.appendChild(cancelBtn);footer.appendChild(okBtn);
+  container.appendChild(tbar);container.appendChild(body);container.appendChild(footer);
+  overlay.appendChild(container);document.getElementById('dialog-layer').appendChild(overlay);
+}
+
+function showInfoDialog(pointId){
+  const sp=AppState.selectedPoints.find(p=>p.id===pointId);if(!sp)return;
+  const overlay=document.createElement('div');overlay.className='dialog-overlay';
+  const container=document.createElement('div');container.className='dialog-container';
+  container.style.width='320px';
+  const tbar=document.createElement('div');tbar.className='dialog-title-bar';
+  const title=document.createElement('h3');title.textContent=t('infoDialogTitle');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-icon';closeBtn.textContent='×';
+  closeBtn.onclick=()=>overlay.remove();tbar.appendChild(title);tbar.appendChild(closeBtn);
+  const body=document.createElement('div');body.className='dialog-body';
+  const conc=AppState.concentrationList.find(c=>c.groupId===sp.group);
+  const info=[
+    [t('colDarkTime'),formatValue(sp.x)],
+    [t('colDarkPotential'),formatValue(sp.y)],
+    ['lightX',formatValue(sp.lightX)],
+    [t('colLightPotential'),formatValue(sp.lightY)],
+    [t('colDelta'),formatValue(sp.delta)],
+    [t('colGroup'),sp.group!==null?t('groupN',{n:sp.group}):t('groupUnassigned')],
+    [t('colConfidence'),(sp.confidence*100).toFixed(0)+'%'],
+    ['Auto',''+sp.autoSelected]
+  ];
+  if(conc)info.push(['Conc.',conc.displayValue+conc.displayUnit]);
+  info.forEach(([k,v])=>{
+    const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border-color);font-size:13px';
+    const kEl=document.createElement('span');kEl.style.color='var(--text-muted)';kEl.textContent=k;
+    const vEl=document.createElement('span');vEl.className='mono';vEl.textContent=v;
+    row.appendChild(kEl);row.appendChild(vEl);body.appendChild(row);
+  });
+  const footer=document.createElement('div');footer.className='dialog-footer';
+  const closeBtn2=document.createElement('button');closeBtn2.className='btn-primary';closeBtn2.textContent=t('infoDialogBtnClose');closeBtn2.onclick=()=>overlay.remove();
+  footer.appendChild(closeBtn2);
+  container.appendChild(tbar);container.appendChild(body);container.appendChild(footer);
+  overlay.appendChild(container);document.getElementById('dialog-layer').appendChild(overlay);
+}
+
+function renderSelectedPointsTable(){
+  const tbody=document.querySelector('#selected-points-table tbody');if(!tbody)return;
+  tbody.innerHTML='';
+  buildTableHeaders();
+  const sorted=getSortedSelectedPoints();
+  if(!sorted.length){
+    const emptyRow=document.createElement('tr');
+    const emptyTd=document.createElement('td');emptyTd.colSpan=8;
+    emptyTd.style.cssText='text-align:center;padding:16px;color:var(--text-muted)';
+    emptyTd.textContent=t('selectedPointsEmpty');emptyTd.setAttribute('data-i18n-key','selectedPointsEmpty');
+    emptyRow.appendChild(emptyTd);tbody.appendChild(emptyRow);
+  } else {
+    sorted.forEach((point,rowIndex)=>{
+      const tr=document.createElement('tr');tr.dataset.pointId=point.id;
+      if(point.highlighted)tr.classList.add('table-row-linked-highlight');
+      tr.style.background=rowIndex%2===0?'var(--bg-card)':'rgba(19,19,43,0.5)';
+      tr.appendChild(createTd(rowIndex+1,'center',false));
+      tr.appendChild(createTd(formatValue(point.x),'right',true));
+      tr.appendChild(createTd(formatValue(point.y),'right',true));
+      tr.appendChild(createTd(AppState.lightTime.toFixed(1),'center',true));
+      tr.appendChild(createTd(formatValue(point.lightY),'right',true));
+      const deltaTd=createTd(formatValue(point.delta),'right',true);
+      deltaTd.style.color=point.delta>0?'var(--text-positive)':'var(--text-negative)';
+      tr.appendChild(deltaTd);
+      tr.appendChild(createGroupSelectTd(point));
+      const confTd=createTd((point.confidence>10?'99':Math.round(point.confidence*100>100?100:point.confidence*100))+'%','center',false);
+      if(point.confidence<1.5)confTd.style.color='var(--text-muted)';
+      tr.appendChild(confTd);
+      tr.addEventListener('click',e=>{if(e.target.tagName==='SELECT'||e.target.tagName==='OPTION')return;handleTableRowClick(point.id);});
+      tr.addEventListener('contextmenu',e=>{e.preventDefault();showTableRowContextMenu(e,point.id);});
+      tbody.appendChild(tr);
+    });
+  }
+  const titleEl=document.getElementById('selected-points-title');
+  if(titleEl){
+    titleEl.textContent=t('selectedPointsTitleN',{n:AppState.selectedPoints.length})+(AppState.hasTimingWarning?t('toastTimingWarning'):'');
+    AppState.hasTimingWarning=false;
+  }
+}
+
+// ============================================================
+// CONCENTRATION
+// ============================================================
+function updateConcentrationFromManual(){
+  const container=document.getElementById('concentration-rows-container');
+  const newList=[];
+  // group 0 always present
+  newList.push({groupId:0,concentration:0,displayValue:'0',displayUnit:'mol/L'});
+  const dynRows=container.querySelectorAll('.conc-dynamic-row');
+  dynRows.forEach(row=>{
+    const gid=parseInt(row.dataset.groupId);
+    const valInput=row.querySelector('.conc-val-input');
+    const unitSelect=row.querySelector('.conc-unit-select');
+    const val=parseFloat(valInput?.value);const unit=unitSelect?.value||'mol';
+    if(!isNaN(val)&&gid>0){
+      const conc=toMolPerLiter(val,unit);
+      const unitMap={mol:'mol/L',mmol:'mmol/L',umol:'μmol/L',nmol:'nmol/L'};
+      newList.push({groupId:gid,concentration:conc,displayValue:String(val),displayUnit:unitMap[unit]||'mol/L'});
+    }
+  });
+  AppState.concentrationList=newList;
+  renderSelectedPointsTable();
+}
+
+function addConcRow(){
+  const container=document.getElementById('concentration-rows-container');
+  const existing=container.querySelectorAll('.conc-dynamic-row');
+  const gid=existing.length+1;
+  const row=document.createElement('div');row.className='conc-row conc-dynamic-row';row.dataset.groupId=gid;
+  const label=document.createElement('label');label.textContent=t('groupN',{n:gid});label.setAttribute('data-i18n-key','groupN');label.setAttribute('data-i18n-params',JSON.stringify({n:gid}));
+  const valInput=document.createElement('input');valInput.type='number';valInput.step='any';valInput.min='0';
+  valInput.className='conc-val-input';valInput.style.cssText='width:70px;font-size:12px;padding:4px 6px';
+  valInput.addEventListener('input',updateConcentrationFromManual);
+  const unitSelect=document.createElement('select');unitSelect.className='conc-unit-select';unitSelect.style.cssText='font-size:12px;padding:3px 4px';
+  [['mol','unitMol'],['mmol','unitMMol'],['umol','unitUMol'],['nmol','unitNMol']].forEach(([v,k])=>{
+    const o=document.createElement('option');o.value=v;o.textContent=t(k);o.setAttribute('data-i18n-key',k);unitSelect.appendChild(o);
+  });
+  unitSelect.addEventListener('change',updateConcentrationFromManual);
+  const delBtn=document.createElement('button');delBtn.className='btn-icon';delBtn.textContent='×';
+  delBtn.onclick=()=>{row.remove();renumberConcRows();updateConcentrationFromManual();};
+  row.appendChild(label);row.appendChild(valInput);row.appendChild(unitSelect);row.appendChild(delBtn);
+  container.appendChild(row);updateConcentrationFromManual();
+}
+
+function renumberConcRows(){
+  const rows=document.querySelectorAll('.conc-dynamic-row');
+  rows.forEach((row,i)=>{
+    const gid=i+1;row.dataset.groupId=gid;
+    const label=row.querySelector('label');if(label){label.textContent=t('groupN',{n:gid});label.setAttribute('data-i18n-params',JSON.stringify({n:gid}));}
+  });
+}
+
+function delConcRow(){
+  const container=document.getElementById('concentration-rows-container');
+  const rows=container.querySelectorAll('.conc-dynamic-row');
+  if(rows.length>0){rows[rows.length-1].remove();updateConcentrationFromManual();}
+}
+
+function updateManualPanelFromConcentrationList(){
+  const container=document.getElementById('concentration-rows-container');
+  container.querySelectorAll('.conc-dynamic-row').forEach(r=>r.remove());
+  AppState.concentrationList.forEach(item=>{
+    if(item.groupId===0)return;
+    const row=document.createElement('div');row.className='conc-row conc-dynamic-row';row.dataset.groupId=item.groupId;
+    const label=document.createElement('label');label.textContent=t('groupN',{n:item.groupId});
+    const valInput=document.createElement('input');valInput.type='number';valInput.step='any';valInput.min='0';
+    valInput.className='conc-val-input';valInput.style.cssText='width:70px;font-size:12px;padding:4px 6px';
+    const unitMap={'mol/L':'mol','mmol/L':'mmol','μmol/L':'umol','nmol/L':'nmol'};
+    const unit=unitMap[item.displayUnit]||'mol';
+    valInput.value=item.displayValue;
+    valInput.addEventListener('input',updateConcentrationFromManual);
+    const unitSelect=document.createElement('select');unitSelect.className='conc-unit-select';unitSelect.style.cssText='font-size:12px;padding:3px 4px';
+    [['mol','unitMol'],['mmol','unitMMol'],['umol','unitUMol'],['nmol','unitNMol']].forEach(([v,k])=>{
+      const o=document.createElement('option');o.value=v;o.textContent=t(k);o.setAttribute('data-i18n-key',k);unitSelect.appendChild(o);
+    });
+    unitSelect.value=unit;unitSelect.addEventListener('change',updateConcentrationFromManual);
+    const delBtn=document.createElement('button');delBtn.className='btn-icon';delBtn.textContent='×';
+    delBtn.onclick=()=>{row.remove();renumberConcRows();updateConcentrationFromManual();};
+    row.appendChild(label);row.appendChild(valInput);row.appendChild(unitSelect);row.appendChild(delBtn);
+    container.appendChild(row);
+  });
+}
+
+// ============================================================
+// CONC FILE IMPORT
+// ============================================================
+async function handleConcFileImport(file){
+  if(!file)return;
+  try{
+    const matrix=await parseFileToMatrix(file);
+    const{headerRowIndex}=detectHeaderRow(matrix);
+    const hrow=matrix[headerRowIndex]||[];
+    const cols=hrow.map((c,i)=>c.trim()||`Col${i+1}`);
+    const dataRows=matrix.slice(headerRowIndex+1);
+    const preview=document.getElementById('conc-file-preview');
+    preview.innerHTML='';
+    const tbl=document.createElement('table');tbl.className='conc-preview-table';
+    const thead=document.createElement('thead');const htr=document.createElement('tr');
+    cols.forEach(col=>{const th=document.createElement('th');th.textContent=col;htr.appendChild(th);});
+    thead.appendChild(htr);tbl.appendChild(thead);
+    const tbody=document.createElement('tbody');
+    dataRows.slice(0,50).forEach(row=>{
+      const tr=document.createElement('tr');
+      row.forEach((cell,ci)=>{
+        const td=document.createElement('td');td.textContent=cell;td.className='mono';
+        const numVal=parseFloat(cell);
+        if(!isNaN(numVal)){
+          td.addEventListener('contextmenu',e=>{e.preventDefault();concTableCellContextMenu(e,cell);});
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);preview.appendChild(tbl);
+  }catch(err){showToast('⚠ Conc file parse error: '+err.message);}
+}
+
+function concTableCellContextMenu(e,cellValue){
+  const existing=document.querySelector('.conc-context-menu');if(existing)existing.remove();
+  const menu=document.createElement('div');menu.className='context-menu conc-context-menu';
+  menu.style.cssText=`position:fixed;left:${Math.min(e.clientX,window.innerWidth-220)}px;top:${Math.min(e.clientY,window.innerHeight-200)}px;z-index:6000`;
+  const blankItem=document.createElement('div');blankItem.className='context-menu-item';blankItem.textContent=t('concRightMenuSetBlank');
+  blankItem.onclick=()=>{
+    const existing2=AppState.concentrationList.find(c=>c.groupId===0);
+    if(existing2){existing2.concentration=0;existing2.displayValue='0';existing2.displayUnit='mol/L';}
+    else AppState.concentrationList.unshift({groupId:0,concentration:0,displayValue:'0',displayUnit:'mol/L'});
+    updateManualPanelFromConcentrationList();renderSelectedPointsTable();showToast(t('toastConcApplied'));menu.remove();
+  };
+  const groupItem=document.createElement('div');groupItem.className='context-menu-item';groupItem.textContent=t('concRightMenuSetGroup');
+  groupItem.onclick=()=>{menu.remove();showConcGroupDialog(cellValue);};
+  menu.appendChild(blankItem);menu.appendChild(groupItem);
+  document.body.appendChild(menu);
+  setTimeout(()=>document.addEventListener('click',()=>menu.remove(),{once:true}),0);
+}
+
+function showConcGroupDialog(cellValue){
+  const maxGid=AppState.concentrationList.reduce((m,c)=>Math.max(m,c.groupId),0);
+  const suggestedGid=maxGid+1;
+  const overlay=document.createElement('div');overlay.className='dialog-overlay';
+  const container=document.createElement('div');container.className='dialog-container';
+  container.id='conc-group-dialog';container.style.width='320px';
+  const tbar=document.createElement('div');tbar.className='dialog-title-bar';
+  const title=document.createElement('h3');title.textContent=t('concRightMenuDialogTitle');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-icon';closeBtn.textContent='×';
+  closeBtn.onclick=()=>overlay.remove();tbar.appendChild(title);tbar.appendChild(closeBtn);
+  const body=document.createElement('div');body.className='dialog-body';
+  const desc=document.createElement('p');desc.style.cssText='font-size:12px;color:var(--text-muted);margin-bottom:10px';
+  desc.textContent=t('concRightMenuDialogDesc',{v:cellValue});body.appendChild(desc);
+  const label=document.createElement('label');label.style.cssText='font-size:13px;color:var(--text-secondary)';label.textContent=t('concRightMenuDialogLabel');body.appendChild(label);
+  const input=document.createElement('input');input.type='number';input.min='1';input.step='1';
+  input.value=suggestedGid;input.id='conc-group-input';input.style.cssText='display:block;width:100%;margin-top:6px';body.appendChild(input);
+  const footer=document.createElement('div');footer.className='dialog-footer';
+  const cancelBtn=document.createElement('button');cancelBtn.className='btn-secondary';cancelBtn.textContent=t('concRightMenuDialogBtnCancel');
+  cancelBtn.onclick=()=>overlay.remove();
+  const okBtn=document.createElement('button');okBtn.className='btn-primary';okBtn.textContent=t('concRightMenuDialogBtnOk');
+  okBtn.onclick=()=>{
+    const gid=parseInt(input.value);
+    if(isNaN(gid)||gid<0){input.style.animation='shake 0.3s';setTimeout(()=>input.style.animation='',300);return;}
+    const numericValue=parseFloat(cellValue);
+    if(isNaN(numericValue)){showToast('⚠ 所选单元格不是有效数值');return;}
+    const unitSelect=document.getElementById('conc-file-unit-select');
+    const unit=unitSelect?unitSelect.value:'mol';
+    const concMol=toMolPerLiter(numericValue,unit);
+    const unitMap={mol:'mol/L',mmol:'mmol/L',umol:'μmol/L',nmol:'nmol/L'};
+    const dispUnit=unitMap[unit]||'mol/L';
+    const existing=AppState.concentrationList.find(c=>c.groupId===gid);
+    if(existing){existing.concentration=concMol;existing.displayValue=String(numericValue);existing.displayUnit=dispUnit;}
+    else{AppState.concentrationList.push({groupId:gid,concentration:concMol,displayValue:String(numericValue),displayUnit:dispUnit});AppState.concentrationList.sort((a,b)=>a.groupId-b.groupId);}
+    updateManualPanelFromConcentrationList();renderSelectedPointsTable();showToast(t('toastConcApplied'));
+    overlay.remove();
+  };
+  footer.appendChild(cancelBtn);footer.appendChild(okBtn);
+  container.appendChild(tbar);container.appendChild(body);container.appendChild(footer);
+  overlay.appendChild(container);document.getElementById('dialog-layer').appendChild(overlay);
+}
+
+// ============================================================
+// CALC DIALOG
+// ============================================================
+function showCalcDialog(){
+  const overlay=document.createElement('div');overlay.className='dialog-overlay';
+  const container=document.createElement('div');container.className='dialog-container';
+  container.id='calc-dialog';container.style.cssText='width:620px;max-height:90vh';
+  const tbar=document.createElement('div');tbar.className='dialog-title-bar';
+  const title=document.createElement('h3');title.textContent=t('dialogCalcTitle');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-icon';closeBtn.textContent='×';
+  closeBtn.onclick=()=>overlay.remove();tbar.appendChild(title);tbar.appendChild(closeBtn);
+  const body=document.createElement('div');body.className='dialog-body';
+  
+  // Blank row
+  const blankDiv=document.createElement('div');blankDiv.style.cssText='margin-bottom:12px;padding:10px;background:var(--bg-secondary);border-radius:8px';
+  const blankLabel=document.createElement('div');blankLabel.style.cssText='font-size:12px;color:var(--text-secondary);margin-bottom:6px';blankLabel.textContent=t('dialogCalcBlankLabel');
+  const blankRow=document.createElement('div');blankRow.style.cssText='display:flex;align-items:center;gap:8px';
+  const blankVolInput=document.createElement('input');blankVolInput.type='number';blankVolInput.step='any';blankVolInput.min='0';blankVolInput.value='50';blankVolInput.className='calc-vol-input';blankVolInput.style.width='80px';
+  const blankVolUnit=document.createElement('select');blankVolUnit.className='vol-unit-select';blankVolUnit.style.cssText='font-size:12px;padding:4px 6px';
+  [['ml','unitML'],['ul','unitUL']].forEach(([v,k])=>{const o=document.createElement('option');o.value=v;o.textContent=t(k);o.setAttribute('data-i18n-key',k);blankVolUnit.appendChild(o);});
+  const blankLabel2=document.createElement('label');blankLabel2.style.cssText='font-size:12px;color:var(--text-muted)';blankLabel2.textContent=t('dialogCalcVolumeLabel');
+  blankRow.appendChild(blankLabel2);blankRow.appendChild(blankVolInput);blankRow.appendChild(blankVolUnit);
+  blankDiv.appendChild(blankLabel);blankDiv.appendChild(blankRow);body.appendChild(blankDiv);
+  
+  // Add rows
+  const addRowsContainer=document.createElement('div');addRowsContainer.id='calc-add-rows';
+  function createCalcRow(n){
+    const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:8px;background:var(--bg-secondary);border-radius:6px;flex-wrap:wrap';
+    const stepLabel=document.createElement('label');stepLabel.style.cssText='font-size:12px;color:var(--text-secondary);white-space:nowrap;min-width:60px';stepLabel.textContent=t('dialogCalcAddStep',{n});
+    const concInput=document.createElement('input');concInput.type='number';concInput.step='any';concInput.min='0';concInput.className='calc-conc-input';concInput.style.width='80px';concInput.placeholder=t('dialogCalcConcLabel');
+    const concUnit=document.createElement('select');concUnit.className='conc-unit-select';concUnit.style.cssText='font-size:12px;padding:4px 6px';
+    [['mol','unitMol'],['mmol','unitMMol'],['umol','unitUMol'],['nmol','unitNMol']].forEach(([v,k])=>{const o=document.createElement('option');o.value=v;o.textContent=t(k);o.setAttribute('data-i18n-key',k);concUnit.appendChild(o);});
+    const xLabel=document.createElement('span');xLabel.textContent='×';xLabel.style.cssText='font-size:14px;color:var(--text-muted)';
+    const volInput=document.createElement('input');volInput.type='number';volInput.step='any';volInput.min='0';volInput.className='calc-vol-input';volInput.style.width='70px';volInput.placeholder=t('dialogCalcVolLabel');
+    const volUnit=document.createElement('select');volUnit.className='vol-unit-select';volUnit.style.cssText='font-size:12px;padding:4px 6px';
+    [['ml','unitML'],['ul','unitUL']].forEach(([v,k])=>{const o=document.createElement('option');o.value=v;o.textContent=t(k);o.setAttribute('data-i18n-key',k);volUnit.appendChild(o);});
+    const delBtn=document.createElement('button');delBtn.className='btn-icon';delBtn.textContent='×';delBtn.onclick=()=>row.remove();
+    row.appendChild(stepLabel);row.appendChild(concInput);row.appendChild(concUnit);row.appendChild(xLabel);row.appendChild(volInput);row.appendChild(volUnit);row.appendChild(delBtn);
+    return row;
+  }
+  for(let i=0;i<4;i++)addRowsContainer.appendChild(createCalcRow(i+1));
+  body.appendChild(addRowsContainer);
+  
+  const addRowBtns=document.createElement('div');addRowBtns.style.cssText='display:flex;gap:8px;margin-bottom:12px';
+  const addRowBtn=document.createElement('button');addRowBtn.className='btn-secondary';addRowBtn.textContent=t('dialogCalcBtnAddRow');
+  addRowBtn.onclick=()=>{const n=addRowsContainer.children.length+1;addRowsContainer.appendChild(createCalcRow(n));};
+  const delRowBtn=document.createElement('button');delRowBtn.className='btn-secondary';delRowBtn.textContent=t('dialogCalcBtnDelRow');
+  delRowBtn.onclick=()=>{const kids=addRowsContainer.children;if(kids.length>1)addRowsContainer.removeChild(kids[kids.length-1]);};
+  addRowBtns.appendChild(addRowBtn);addRowBtns.appendChild(delRowBtn);body.appendChild(addRowBtns);
+  
+  // Result table
+  const resultDiv=document.createElement('div');resultDiv.id='calc-result';body.appendChild(resultDiv);
+  let calcResult=[];
+  
+  function calcConcentrations(){
+    const blankVolL=(parseFloat(blankVolInput.value)||0)*(blankVolUnit.value==='ml'?1e-3:1e-6);
+    const rows=addRowsContainer.querySelectorAll('div');
+    const steps=[];
+    rows.forEach(row=>{
+      const concInput=row.querySelector('.calc-conc-input');const concUnit=row.querySelector('.conc-unit-select');
+      const volInput=row.querySelector('.calc-vol-input');const volUnit=row.querySelector('.vol-unit-select');
+      if(!concInput||!volInput)return;
+      const c=parseFloat(concInput.value);const v=parseFloat(volInput.value);
+      if(!isNaN(c)&&!isNaN(v)){steps.push({concMol:toMolPerLiter(c,concUnit?.value||'mol'),volL:v*(volUnit?.value==='ml'?1e-3:1e-6)});}
+    });
+    const results=[];let totalMol=0;let totalVol=blankVolL;
+    results.push({groupId:0,concMol:0,totalMol:0,totalVol:blankVolL,displayConc:'0'});
+    steps.forEach((step,i)=>{
+      totalMol+=step.concMol*step.volL;totalVol+=step.volL;
+      const c=totalVol>0?totalMol/totalVol:0;
+      results.push({groupId:i+1,concMol:c,totalMol,totalVol,displayConc:formatScientific(c)});
+    });
+    return results;
+  }
+  
+  const calcBtn=document.createElement('button');calcBtn.className='btn-secondary full-width';calcBtn.textContent=t('dialogCalcBtnCalc');
+  calcBtn.style.marginBottom='10px';
+  calcBtn.onclick=()=>{
+    calcResult=calcConcentrations();
+    resultDiv.innerHTML='';
+    const tbl=document.createElement('table');tbl.className='preview-table';
+    const thead=document.createElement('thead');const htr=document.createElement('tr');
+    [t('dialogCalcColGroup'),t('dialogCalcColTotalMol'),t('dialogCalcColTotalVol'),t('dialogCalcColConc')].forEach(h=>{
+      const th=document.createElement('th');th.textContent=h;htr.appendChild(th);
+    });
+    thead.appendChild(htr);tbl.appendChild(thead);
+    const tbody=document.createElement('tbody');
+    calcResult.forEach(r=>{
+      const tr=document.createElement('tr');
+      [r.groupId===0?t('groupBlankLabel'):t('groupN',{n:r.groupId}),formatScientific(r.totalMol),formatScientific(r.totalVol),formatScientific(r.concMol)].forEach(val=>{
+        const td=document.createElement('td');td.className='mono';td.style.padding='4px 10px';td.textContent=val;tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    const wrap=document.createElement('div');wrap.className='preview-table-wrap';wrap.style.border='1px solid var(--border-color)';wrap.style.borderRadius='8px';
+    wrap.appendChild(tbl);resultDiv.appendChild(wrap);
+  };
+  body.appendChild(calcBtn);
+  
+  const footer=document.createElement('div');footer.className='dialog-footer';
+  const cancelBtn=document.createElement('button');cancelBtn.className='btn-secondary';cancelBtn.textContent=t('dialogCalcBtnCancel');cancelBtn.onclick=()=>overlay.remove();
+  const applyBtn=document.createElement('button');applyBtn.className='btn-primary';applyBtn.textContent=t('dialogCalcBtnApply');
+  applyBtn.onclick=()=>{
+    if(!calcResult.length)calcResult=calcConcentrations();
+    AppState.concentrationList=calcResult.map(r=>({groupId:r.groupId,concentration:r.concMol,displayValue:formatScientific(r.concMol),displayUnit:'mol/L'}));
+    updateManualPanelFromConcentrationList();renderSelectedPointsTable();
+    overlay.remove();showToast(t('dialogCalcAppliedToast',{n:calcResult.length}));
+  };
+  footer.appendChild(cancelBtn);footer.appendChild(applyBtn);
+  container.appendChild(tbar);container.appendChild(body);container.appendChild(footer);
+  overlay.appendChild(container);document.getElementById('dialog-layer').appendChild(overlay);
+}
+
+// ============================================================
+// ANALYSIS TABLES
+// ============================================================
+function buildTable1(){
+  const groups={};
+  AppState.selectedPoints.forEach(sp=>{
+    const gid=sp.group??'__unassigned';
+    if(!groups[gid])groups[gid]=[];
+    groups[gid].push(sp);
+  });
+  const rows=[];
+  Object.entries(groups).forEach(([gidStr,pts])=>{
+    const gid=gidStr==='__unassigned'?null:Number(gidStr);
+    const conc=AppState.concentrationList.find(c=>c.groupId===gid);
+    const darkMean=mean(pts.map(p=>p.y));const lightMean=mean(pts.map(p=>p.lightY));
+    const deltas=pts.map(p=>p.delta);const deltaMean=mean(deltas);const deltaStd=std(deltas);
+    rows.push({groupId:gid,concentration:conc?.concentration??NaN,displayConc:conc?`${conc.displayValue}${conc.displayUnit}`:'—',darkMean,lightMean,deltaMean,deltaStd,count:pts.length});
+  });
+  rows.sort((a,b)=>{if(a.groupId===null&&b.groupId===null)return 0;if(a.groupId===null)return 1;if(b.groupId===null)return -1;return a.groupId-b.groupId;});
+  return rows;
+}
+
+function linearRegression(xs,ys){
+  const n=xs.length;
+  const sumX=xs.reduce((s,v)=>s+v,0),sumY=ys.reduce((s,v)=>s+v,0);
+  const sumXX=xs.reduce((s,v)=>s+v*v,0),sumXY=xs.reduce((s,v,i)=>s+v*ys[i],0);
+  const sumYY=ys.reduce((s,v)=>s+v*v,0);
+  const denom=n*sumXX-sumX*sumX;
+  if(Math.abs(denom)<1e-15)return null;
+  const b=(n*sumXY-sumX*sumY)/denom;const a=(sumY-b*sumX)/n;
+  const rN=n*sumXY-sumX*sumY;
+  const rD=Math.sqrt(Math.max(0,denom)*Math.max(0,n*sumYY-sumY*sumY));
+  const r=rD<1e-15?0:rN/rD;const r2=r*r;
+  const r2adj=n>2?1-(1-r2)*(n-1)/(n-2):r2;
+  const t_stat=r*Math.sqrt(n-2)/Math.sqrt(Math.max(1e-15,1-r2));
+  const p=typeof jStat!=='undefined'?2*(1-jStat.ttest(Math.abs(t_stat),n-2)):approximateTTestP(t_stat,n-2);
+  return{r,r2,r2adj,a,b,p};
+}
+
+function buildTable2(){
+  const t1=buildTable1().filter(r=>r.groupId!==null&&!isNaN(r.concentration));
+  if(t1.length<2)return[];
+  const results=[];
+  for(let start=0;start<t1.length-1;start++){
+    for(let end=start+4;end<t1.length;end++){
+      const subset=t1.slice(start,end+1);
+      const xs=subset.map(r=>r.concentration);const ys=subset.map(r=>r.deltaMean);
+      const reg=linearRegression(xs,ys);if(!reg)continue;
+      results.push({r:reg.r,r2:reg.r2,r2adj:reg.r2adj,a:reg.a,b:reg.b,p:reg.p,startGroup:subset[0].groupId,endGroup:subset[subset.length-1].groupId,count:subset.length});
+    }
+  }
+  results.sort((a,b)=>b.r2-a.r2);return results;
+}
+
+function buildTable3(){
+  return AppState.selectedPoints.map(sp=>{
+    const conc=AppState.concentrationList.find(c=>c.groupId===sp.group);
+    return{...sp,concentration:conc?.concentration??null};
+  });
+}
+
+// ============================================================
+// PREVIEW WINDOW
+// ============================================================
+function openPreviewWindow(){
+  const pwId=generateUUID();
+  const overlay=document.createElement('div');
+  overlay.style.cssText='position:fixed;inset:0;z-index:7000;pointer-events:none';
+  const win=document.createElement('div');
+  win.style.cssText='position:fixed;top:4vh;left:4vw;width:92vw;height:92vh;background:var(--bg-card);border-radius:16px;box-shadow:0 16px 60px rgba(0,0,0,0.6);display:flex;flex-direction:column;pointer-events:all;border:1px solid var(--border-color)';
+  win.id='preview-'+pwId;
+  
+  const titleBar=document.createElement('div');
+  titleBar.style.cssText='display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--border-color);flex-shrink:0;background:var(--bg-secondary);border-radius:16px 16px 0 0;gap:8px';
+  const titleSpan=document.createElement('span');titleSpan.style.cssText='font-size:13px;font-weight:600;color:var(--text-primary);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+  titleSpan.textContent=t('previewTitleFull',{file:AppState.fileName||'—',t:AppState.lightTime});
+  const btnGroup=document.createElement('div');btnGroup.style.cssText='display:flex;gap:6px;flex-shrink:0';
+  
+  const exportBtn=document.createElement('button');exportBtn.className='btn-small';exportBtn.setAttribute('data-i18n-key','btnExportXlsx');exportBtn.textContent=t('btnExportXlsx');exportBtn.onclick=()=>exportToXlsx();
+  const refreshBtn=document.createElement('button');refreshBtn.className='btn-small';refreshBtn.setAttribute('data-i18n-key','btnRefresh');refreshBtn.textContent=t('btnRefresh');
+  const minBtn=document.createElement('button');minBtn.className='btn-small';minBtn.setAttribute('data-i18n-key','btnMinimize');minBtn.textContent=t('btnMinimize');
+  const closeBtn=document.createElement('button');closeBtn.className='btn-small';closeBtn.setAttribute('data-i18n-key','btnClose');closeBtn.textContent=t('btnClose');
+  
+  btnGroup.appendChild(exportBtn);btnGroup.appendChild(refreshBtn);btnGroup.appendChild(minBtn);btnGroup.appendChild(closeBtn);
+  titleBar.appendChild(titleSpan);titleBar.appendChild(btnGroup);
+  
+  const content=document.createElement('div');content.style.cssText='flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:16px';
+  
+  const pwObj={id:pwId,domRoot:overlay,minimized:false,refresh:()=>{}};
+  
+  function buildPreviewContent(){
+    content.innerHTML='';
+    titleSpan.textContent=t('previewTitleFull',{file:AppState.fileName||'—',t:AppState.lightTime});
+    
+    const t1Data=buildTable1();const t2Data=buildTable2();const t3Data=buildTable3();
+    
+    function makeTableCard(titleKey,headers,rows,colKeys){
+      const card=document.createElement('div');
+      card.style.cssText='background:var(--bg-secondary);border-radius:10px;border:1px solid var(--border-color);overflow:hidden';
+      const cardTitle=document.createElement('div');
+      cardTitle.style.cssText='padding:10px 14px;font-size:13px;font-weight:600;color:var(--accent-secondary);border-bottom:1px solid var(--border-color)';
+      cardTitle.textContent=t(titleKey);card.appendChild(cardTitle);
+      const wrap=document.createElement('div');wrap.className='preview-table-wrap';
+      const tbl=document.createElement('table');tbl.className='preview-table';
+      const thead=document.createElement('thead');const htr=document.createElement('tr');
+      headers.forEach(h=>{const th=document.createElement('th');th.textContent=h;htr.appendChild(th);});
+      thead.appendChild(htr);tbl.appendChild(thead);
+      const tbody=document.createElement('tbody');
+      rows.forEach((row,ri)=>{
+        const tr=document.createElement('tr');
+        colKeys.forEach(k=>{
+          const td=document.createElement('td');td.className='mono';td.style.cssText='padding:4px 10px;border-bottom:1px solid var(--border-color);text-align:right';
+          const v=row[k];
+          if(typeof v==='number'&&!isNaN(v))td.textContent=Math.abs(v)<1e-4&&v!==0?v.toExponential(4):v.toFixed(6).replace(/\.?0+$/,'');
+          else td.textContent=v??'—';
+          if(k==='p'&&typeof v==='number'){if(v<0.001)td.style.background='rgba(52,211,153,0.2)';else if(v<0.05)td.style.background='rgba(52,211,153,0.1)';}
+          if(k==='delta'&&typeof v==='number')td.style.color=v>0?'var(--text-positive)':'var(--text-negative)';
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      if(!rows.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=headers.length;td.style.cssText='text-align:center;padding:16px;color:var(--text-muted)';td.textContent='—';tr.appendChild(td);tbody.appendChild(tr);}
+      tbl.appendChild(tbody);wrap.appendChild(tbl);card.appendChild(wrap);return card;
+    }
+    
+    // Table 1
+    const t1Headers=[t('t1ColGroup'),t('t1ColConcMol'),t('t1ColConcDisp'),t('t1ColDarkMean'),t('t1ColLightMean'),t('t1ColDeltaMean'),t('t1ColDeltaStd'),t('t1ColCount')];
+    const t1Rows=t1Data.map(r=>({...r,groupIdStr:r.groupId!==null?String(r.groupId):'—',concStr:isNaN(r.concentration)?'—':formatScientific(r.concentration)}));
+    const t1Card=makeTableCard('table1Title',t1Headers,t1Data,['groupId','concentration','displayConc','darkMean','lightMean','deltaMean','deltaStd','count']);
+    content.appendChild(t1Card);
+    
+    // Table 2
+    const t2Headers=[t('t2ColR'),t('t2ColR2'),t('t2ColR2Adj'),t('t2ColA'),t('t2ColB'),t('t2ColP'),t('t2ColStart'),t('t2ColEnd'),t('t2ColCount')];
+    const t2Card=makeTableCard('table2Title',t2Headers,t2Data,['r','r2','r2adj','a','b','p','startGroup','endGroup','count']);
+    content.appendChild(t2Card);
+    
+    // Table 3
+    const t3Headers=[t('t3ColIndex'),`${t('t3ColDarkTime')}(${AppState.xCol||'X'})`,t('t3ColDarkV'),t('t3ColLightT'),t('t3ColLightV'),t('t3ColDelta'),t('t3ColGroup'),t('t3ColConc')];
+    const t3Rows=t3Data.map((r,i)=>({idx:i+1,...r,groupStr:r.group!==null?t('groupN',{n:r.group}):t('groupUnassigned'),concStr:r.concentration!==null?formatScientific(r.concentration):'—'}));
+    const t3Card=makeTableCard('table3Title',t3Headers,t3Rows,['idx','x','y','lightX','lightY','delta','groupStr','concStr']);
+    content.appendChild(t3Card);
+  }
+  
+  buildPreviewContent();
+  refreshBtn.onclick=()=>buildPreviewContent();
+  
+  let minimized=false;
+  minBtn.onclick=()=>{
+    minimized=!minimized;pwObj.minimized=minimized;
+    if(minimized){win.style.height='48px';win.style.overflow='hidden';minBtn.textContent=t('btnRestore');minBtn.setAttribute('data-i18n-key','btnRestore');}
+    else{win.style.height='92vh';win.style.overflow='';minBtn.textContent=t('btnMinimize');minBtn.setAttribute('data-i18n-key','btnMinimize');}
+  };
+  closeBtn.onclick=()=>{
+    overlay.remove();
+    const idx=AppState.previewWindows.findIndex(pw=>pw.id===pwId);
+    if(idx>=0)AppState.previewWindows.splice(idx,1);
+  };
+  
+  pwObj.refresh=buildPreviewContent;
+  win.appendChild(titleBar);win.appendChild(content);overlay.appendChild(win);
+  document.getElementById('dialog-layer').appendChild(overlay);
+  AppState.previewWindows.push(pwObj);
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
+function exportToXlsx(){
+  if(typeof XLSX==='undefined'){showToast('⚠ XLSX library not loaded');return;}
+  const t1Data=buildTable1();const t2Data=buildTable2();const t3Data=buildTable3();
+  const sheetNames=AppState.lang==='zh'?['汇总统计','线性拟合','原始明细']:['Summary','Regression','Raw Data'];
+  const aoa1=[[t('t1ColGroup'),t('t1ColConcMol'),t('t1ColConcDisp'),t('t1ColDarkMean'),t('t1ColLightMean'),t('t1ColDeltaMean'),t('t1ColDeltaStd'),t('t1ColCount')],...t1Data.map(r=>[r.groupId??'—',r.concentration,r.displayConc,r.darkMean,r.lightMean,r.deltaMean,r.deltaStd,r.count])];
+  const aoa2=[[t('t2ColR'),t('t2ColR2'),t('t2ColR2Adj'),t('t2ColA'),t('t2ColB'),t('t2ColP'),t('t2ColStart'),t('t2ColEnd'),t('t2ColCount')],...t2Data.map(r=>[r.r,r.r2,r.r2adj,r.a,r.b,r.p,r.startGroup,r.endGroup,r.count])];
+  const aoa3=[[t('t3ColIndex'),`${t('t3ColDarkTime')}(${AppState.xCol||'X'})`,t('t3ColDarkV'),t('t3ColLightT'),t('t3ColLightV'),t('t3ColDelta'),t('t3ColGroup'),t('t3ColConc')],...t3Data.map((r,i)=>[i+1,r.x,r.y,AppState.lightTime,r.lightY,r.delta,r.group??'—',r.concentration??'—'])];
+  const wb=XLSX.utils.book_new();
+  [aoa1,aoa2,aoa3].forEach((aoa,idx)=>{
+    const ws=XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols']=aoa[0].map((_,ci)=>({wch:Math.min(Math.max(aoa.reduce((m,rr)=>Math.max(m,String(rr[ci]??'').length),0)+2,8),32)}));
+    XLSX.utils.book_append_sheet(wb,ws,sheetNames[idx]);
+  });
+  const safeName=(AppState.fileName||'result').replace(/[\\/:*?"<>|]/g,'_');
+  XLSX.writeFile(wb,`${safeName}_t${AppState.lightTime}s_result.xlsx`);
+  showToast(t('toastExported'));
+}
+
+// ============================================================
+// KEYBOARD
+// ============================================================
+document.addEventListener('keydown',e=>{
+  if(isInputFocused()){if(e.key==='Escape')getTopDialog()?.querySelector('.btn-secondary')?.click();return;}
+  switch(e.key){
+    case 'ArrowLeft':e.preventDefault();handleMoveLeft();break;
+    case 'ArrowRight':e.preventDefault();handleMoveRight();break;
+    case 'Enter':e.preventDefault();handleConfirm();break;
+    case 'Escape':{
+      const hasHL=AppState.selectedPoints.some(p=>p.highlighted);
+      if(hasHL){AppState.selectedPoints.forEach(p=>{p.highlighted=false;p.moving=false;});syncAll();}
+      else getTopDialog()?.querySelector('.btn-secondary')?.click();break;
+    }
+    case 'Delete':{
+      const hlPts=AppState.selectedPoints.filter(p=>p.highlighted);
+      if(hlPts.length>0&&confirm(t('confirmDeleteHighlighted',{n:hlPts.length}))){
+        AppState.undoStack.push(deepClone(AppState.selectedPoints));
+        AppState.selectedPoints=AppState.selectedPoints.filter(p=>!p.highlighted);
+        syncAll();showToast(t('toastDeleteConfirm',{n:hlPts.length}));
+      }break;
+    }
+    case 'z':if(e.ctrlKey||e.metaKey){e.preventDefault();handleUndo();}break;
+    case 'y':if(e.ctrlKey||e.metaKey){e.preventDefault();handleRedo();}break;
+  }
+});
+
+// ============================================================
+// RESIZERS
+// ============================================================
+function initResizers(){
+  const leftResizer=document.getElementById('left-resizer');
+  const leftPanel=document.getElementById('left-panel');
+  let draggingLeft=false,startX,startW;
+  leftResizer.addEventListener('mousedown',e=>{
+    if(leftPanel.classList.contains('collapsed'))return;
+    draggingLeft=true;startX=e.clientX;startW=leftPanel.offsetWidth;
+    document.body.style.userSelect='none';
+    document.body.style.cursor='col-resize';
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!draggingLeft)return;
+    const newW=clamp(startW+(e.clientX-startX),160,480);
+    leftPanel.style.width=newW+'px';
+  });
+  document.addEventListener('mouseup',()=>{
+    if(!draggingLeft)return;draggingLeft=false;
+    document.body.style.userSelect='';document.body.style.cursor='';
+    AppState.chartInstance?.resize();
+  });
+  
+  const tableResizer=document.getElementById('chart-table-resizer');
+  const chartWrapper=document.getElementById('chart-wrapper');
+  const tableSection=document.getElementById('selected-points-section');
+  let draggingTable=false,startY,startH;
+  tableResizer.addEventListener('mousedown',e=>{
+    draggingTable=true;startY=e.clientY;startH=chartWrapper.offsetHeight;
+    document.body.style.userSelect='none';document.body.style.cursor='row-resize';
+  });
+  document.addEventListener('mousemove',e=>{
+    if(!draggingTable)return;
+    const container=document.getElementById('center-panel');
+    const total=container.offsetHeight;
+    const newH=clamp(startH+(e.clientY-startY),200,total-150);
+    chartWrapper.style.height=newH+'px';chartWrapper.style.flex='none';
+  });
+  document.addEventListener('mouseup',()=>{
+    if(!draggingTable)return;draggingTable=false;
+    document.body.style.userSelect='';document.body.style.cursor='';
+    AppState.chartInstance?.resize();
+  });
+}
+
+// ============================================================
+// CDN CHECK
+// ============================================================
+function checkCDN(){
+  const missing=[];
+  if(typeof Chart==='undefined')missing.push('Chart.js');
+  if(typeof XLSX==='undefined')missing.push('SheetJS');
+  if(typeof jStat==='undefined')missing.push('jStat');
+  if(missing.length){
+    const warn=document.getElementById('cdn-warning');
+    warn.style.display='block';
+    warn.textContent=t('cdnError',{libs:missing.join(', ')});
+  }
+}
+
+// ============================================================
+// INIT
+// ============================================================
+document.addEventListener('DOMContentLoaded',()=>{
+  // Restore persisted settings
+  const savedPS=localStorage.getItem('pointSize');
+  if(savedPS){try{Object.assign(AppState.pointSize,JSON.parse(savedPS));}catch(e){}}
+  
+  // Apply theme
+  document.documentElement.setAttribute('data-theme',AppState.theme);
+  document.getElementById('theme-toggle').textContent=AppState.theme==='dark'?'🌙':'☀️';
+  
+  // Apply lang
+  document.getElementById('lang-toggle').textContent=AppState.lang==='zh'?'中文':'EN';
+  
+  // Init threshold select
+  const threshSel=document.getElementById('threshold-select');
+  AppState.thresholdOptions.forEach((opt,idx)=>{
+    const o=document.createElement('option');o.value=idx;
+    o.textContent=AppState.lang==='zh'?opt.label_zh:opt.label_en;
+    threshSel.appendChild(o);
+  });
+  threshSel.value=AppState.thresholdLevel;
+  
+  // Init point size sliders
+  document.getElementById('raw-size-slider').value=AppState.pointSize.raw;
+  document.getElementById('raw-size-input').value=AppState.pointSize.raw;
+  document.getElementById('sel-size-slider').value=AppState.pointSize.selected;
+  document.getElementById('sel-size-input').value=AppState.pointSize.selected;
+  document.getElementById('raw-size-label').textContent=t('labelRaw');
+  document.getElementById('sel-size-label').textContent=t('labelSelected');
+  
+  // Init light time button
+  document.getElementById('btn-light-time').textContent=t('btnLightTime')+': '+AppState.lightTime.toFixed(1)+'s';
+  
+  // Init all i18n elements
+  applyLanguageToAllElements();
+  
+  // Init conc file unit select
+  document.querySelectorAll('#conc-file-unit-select option').forEach(opt=>{const key=opt.dataset.i18nKey;if(key)opt.textContent=t(key);});
+  
+  // Init blank label
+  document.querySelector('[data-i18n-key="groupBlankLabel"]').textContent=t('groupBlankLabel');
+  
+  // Status bar
+  updateStatusBar();
+  renderSelectedPointsTable();
+  
+  // Left panel
+  const lpc=localStorage.getItem('leftPanelCollapsed');
+  if(lpc==='true')toggleLeftPanel();
+  
+  // Events
+  document.getElementById('lang-toggle').addEventListener('click',switchLanguage);
+  document.getElementById('theme-toggle').addEventListener('click',toggleTheme);
+  document.getElementById('collapse-left').addEventListener('click',toggleLeftPanel);
+  document.getElementById('left-panel-trigger').addEventListener('click',toggleLeftPanel);
+  
+  document.getElementById('btn-import-data').addEventListener('click',()=>document.getElementById('file-input').click());
+  document.getElementById('file-input').addEventListener('change',e=>{
+    const f=e.target.files[0];if(f)handleFileImport(f);e.target.value='';
+  });
+  document.getElementById('btn-import-conc').addEventListener('click',()=>document.getElementById('conc-file-input').click());
+  document.getElementById('conc-file-input').addEventListener('change',e=>{
+    const f=e.target.files[0];if(f)handleConcFileImport(f);e.target.value='';
+  });
+  
+  document.getElementById('btn-np').addEventListener('click',e=>{
+    const existing=document.querySelector('.np-dropdown');if(existing){existing.remove();return;}
+    const dd=document.createElement('div');dd.className='context-menu np-dropdown';
+    const rect=e.target.getBoundingClientRect();
+    dd.style.cssText=`position:fixed;left:${rect.left}px;top:${rect.bottom+4}px;z-index:9999`;
+    ['n','p'].forEach(type=>{
+      const item=document.createElement('div');item.className='context-menu-item';
+      item.textContent=type==='n'?t('btnNPn'):t('btnNPp');
+      item.onclick=()=>{
+        AppState.semiconductorType=type;
+        const btn=document.getElementById('btn-np');
+        btn.textContent=type==='n'?t('btnNPn'):t('btnNPp');
+        if(AppState.rawPoints.length>0)autoSelectPoints();
+        dd.remove();syncAll();
+      };
+      dd.appendChild(item);
+    });
+    document.body.appendChild(dd);
+    setTimeout(()=>document.addEventListener('click',()=>dd.remove(),{once:true}),0);
+  });
+  
+  document.getElementById('btn-add').addEventListener('click',showAddPointDialog);
+  document.getElementById('btn-delete').addEventListener('click',showDeleteDialog);
+  document.getElementById('btn-confirm').addEventListener('click',handleConfirm);
+  document.getElementById('btn-left').addEventListener('click',handleMoveLeft);
+  document.getElementById('btn-right').addEventListener('click',handleMoveRight);
+  document.getElementById('btn-light-time').addEventListener('click',showLightTimeDialog);
+  
+  document.getElementById('threshold-select').addEventListener('change',e=>{
+    AppState.thresholdLevel=parseInt(e.target.value);
+    if(AppState.rawPoints.length>0&&AppState.semiconductorType)autoSelectPoints();
+  });
+  document.getElementById('btn-threshold-up').addEventListener('click',()=>{
+    AppState.thresholdLevel=Math.min(10,AppState.thresholdLevel+1);
+    document.getElementById('threshold-select').value=AppState.thresholdLevel;
+    if(AppState.rawPoints.length>0&&AppState.semiconductorType)autoSelectPoints();
+  });
+  document.getElementById('btn-threshold-down').addEventListener('click',()=>{
+    AppState.thresholdLevel=Math.max(0,AppState.thresholdLevel-1);
+    document.getElementById('threshold-select').value=AppState.thresholdLevel;
+    if(AppState.rawPoints.length>0&&AppState.semiconductorType)autoSelectPoints();
+  });
+  
+  document.getElementById('btn-point-size-toggle').addEventListener('click',()=>{
+    document.getElementById('point-size-controls').classList.toggle('expanded');
+  });
+  
+  ['raw-size-slider','raw-size-input'].forEach(id=>{
+    document.getElementById(id).addEventListener('input',e=>handlePointSizeChange('raw',e.target.value));
+  });
+  ['sel-size-slider','sel-size-input'].forEach(id=>{
+    document.getElementById(id).addEventListener('input',e=>handlePointSizeChange('sel',e.target.value));
+  });
+  
+  document.getElementById('btn-zoom-in').addEventListener('click',()=>{
+    if(!AppState.chartInstance)return;
+    AppState.chartInstance.zoom({x:1.25,y:1.25});
+    const c=AppState.chartInstance;
+    AppState.chartZoomState={xMin:c.scales.x.min,xMax:c.scales.x.max,yMin:c.scales.y.min,yMax:c.scales.y.max};
+    AppState.isUserZoomed=true;
+  });
+  document.getElementById('btn-zoom-out').addEventListener('click',()=>{
+    if(!AppState.chartInstance)return;
+    AppState.chartInstance.zoom({x:0.8,y:0.8});
+    const c=AppState.chartInstance;
+    AppState.chartZoomState={xMin:c.scales.x.min,xMax:c.scales.x.max,yMin:c.scales.y.min,yMax:c.scales.y.max};
+    AppState.isUserZoomed=true;
+  });
+  document.getElementById('btn-zoom-reset').addEventListener('click',()=>{
+    if(!AppState.chartInstance)return;
+    AppState.chartInstance.resetZoom();
+    AppState.isUserZoomed=false;AppState.chartZoomState=null;
+    showToast(t('toastResetZoom'));
+  });
+  
+  document.getElementById('btn-add-conc-row').addEventListener('click',addConcRow);
+  document.getElementById('btn-del-conc-row').addEventListener('click',delConcRow);
+  document.getElementById('btn-open-calc').addEventListener('click',showCalcDialog);
+  document.getElementById('btn-preview-output').addEventListener('click',openPreviewWindow);
+  
+  initResizers();
+  checkCDN();
+  
+  // Window resize
+  window.addEventListener('resize',()=>{AppState.chartInstance?.resize();});
+});
+</script>
+</body>
+</html>
